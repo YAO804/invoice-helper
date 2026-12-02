@@ -1,0 +1,113 @@
+; 攒票小匣 · 电脑端安装包（Inno Setup 6）
+;
+; 打好的 exe 来自 dist\invoice-helper-desktop.exe，由 build-installer.bat 先生成。
+; 直接编译本脚本：ISCC.exe invoice-helper.iss
+
+#define AppName "攒票小匣"
+#define AppVersion "0.6.0"
+#define AppExe "invoice-helper-desktop.exe"
+#define AppFolder "ZanPiaoXiaXia"
+
+[Setup]
+AppId={{6C1E4B32-9A57-4C0D-8F2B-7D3A51E9C4A1}
+AppName={#AppName} 电脑端
+AppVersion={#AppVersion}
+AppVerName={#AppName} 电脑端 {#AppVersion}
+DefaultDirName={localappdata}\Programs\{#AppFolder}
+DefaultGroupName={#AppName}
+DisableProgramGroupPage=yes
+UninstallDisplayName={#AppName} 电脑端
+UninstallDisplayIcon={app}\{#AppExe}
+; 装到用户目录而不是 Program Files：data 就在 exe 旁边，
+; 升级、卸载、重装都不会碰它，已在用的同事不用迁移台账。
+; 需要管理员只是为了装的时候一次性写好防火墙规则。
+PrivilegesRequired=admin
+PrivilegesRequiredOverridesAllowed=dialog
+UsedUserAreasWarning=no
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+OutputDir=..\..\dist
+OutputBaseFilename={#AppName}-电脑端-v{#AppVersion}-安装包
+SetupIconFile=..\assets\tray.ico
+Compression=lzma2/max
+SolidCompression=yes
+WizardStyle=modern
+ShowLanguageDialog=no
+
+[Languages]
+Name: "chinesesimplified"; MessagesFile: "ChineseSimplified.isl"
+
+[Tasks]
+Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: "附加任务："
+
+[Files]
+Source: "..\..\dist\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
+
+[Icons]
+Name: "{group}\{#AppName} 电脑端"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"
+Name: "{autodesktop}\{#AppName} 电脑端"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Tasks: desktopicon
+
+[Run]
+; 只放行专用网络：手机连电脑走的就是家里/办公室这张网，公用网络不该开口子。
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""{#AppName} 8765 TCP"""; Flags: runhidden
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""{#AppName} mDNS 5353 UDP"""; Flags: runhidden
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Invoice Helper 8765 TCP"""; Flags: runhidden
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Invoice Helper 5353 UDP mDNS"""; Flags: runhidden
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""{#AppName} 8765 TCP"" dir=in action=allow protocol=TCP localport=8765 profile=private"; Flags: runhidden
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""{#AppName} mDNS 5353 UDP"" dir=in action=allow protocol=UDP localport=5353 profile=private"; Flags: runhidden
+Filename: "{app}\{#AppExe}"; Description: "立即启动 {#AppName}"; Flags: nowait postinstall skipifsilent
+
+[UninstallRun]
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""{#AppName} 8765 TCP"""; Flags: runhidden; RunOnceId: "DelFwTcp"
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""{#AppName} mDNS 5353 UDP"""; Flags: runhidden; RunOnceId: "DelFwMdns"
+
+[UninstallDelete]
+; 只删程序自己的日志，data 里的台账、备份、PIN 一律留着：
+; 卸载是"我不想用了"，不是"把我的票删了"。
+Type: filesandordirs; Name: "{app}\data\logs"
+
+[Code]
+const
+  QuitFileName = 'quit.request';
+
+{ 让正在运行的实例自己收尾再退，别在写台账的中途把它 taskkill 掉。
+  老版本没有这套机制，等不到就只能强杀。 }
+procedure StopRunningInstance;
+var
+  ExePath, QuitFile: String;
+  Index, ResultCode: Integer;
+begin
+  ExePath := ExpandConstant('{app}\{#AppExe}');
+  if not FileExists(ExePath) then
+    Exit;
+
+  QuitFile := ExpandConstant('{app}\data\') + QuitFileName;
+  ForceDirectories(ExtractFileDir(QuitFile));
+  SaveStringToFile(QuitFile, 'quit', False);
+
+  { 进程收到请求后会删掉这个文件再退出，文件消失就说明已经收尾干净。 }
+  for Index := 1 to 15 do
+  begin
+    Sleep(200);
+    if not FileExists(QuitFile) then
+      Exit;
+  end;
+
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/IM {#AppExe} /F', '',
+    SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Sleep(500);
+  if FileExists(QuitFile) then
+    DeleteFile(QuitFile);
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssInstall then
+    StopRunningInstance;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usUninstall then
+    StopRunningInstance;
+end;
