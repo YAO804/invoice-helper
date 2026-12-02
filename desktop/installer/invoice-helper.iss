@@ -55,7 +55,9 @@ Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Invoice Helper 5353 UDP mDNS"""; Flags: runhidden
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""{#AppName} 8765 TCP"" dir=in action=allow protocol=TCP localport=8765 profile=private"; Flags: runhidden
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""{#AppName} mDNS 5353 UDP"" dir=in action=allow protocol=UDP localport=5353 profile=private"; Flags: runhidden
-Filename: "{app}\{#AppExe}"; Description: "立即启动 {#AppName}"; Flags: nowait postinstall skipifsilent
+; WorkingDir 与 -data 都必须显式给死：安装向导的当前目录不是 {app}，
+; 靠相对路径会到下载目录下面另开一份空台账。
+Filename: "{app}\{#AppExe}"; Parameters: "-data ""{app}\data"""; WorkingDir: "{app}"; Description: "立即启动 {#AppName}"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""{#AppName} 8765 TCP"""; Flags: runhidden; RunOnceId: "DelFwTcp"
