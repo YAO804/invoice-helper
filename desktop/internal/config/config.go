@@ -33,9 +33,16 @@ func Load() Config {
 	pin := flag.String("pin", env("INVOICE_PIN", defaultPIN), "登录 PIN，首次启动写入数据目录，之后以数据目录为准")
 	flag.Parse()
 
+	// 数据目录一律转成绝对路径：开机自启的进程没有工作目录（CWD 在 system32），
+	// 留着相对路径会让它到系统目录下面另开一份空台账，用户原来的票就"消失"了。
+	dataDirPath := filepath.Clean(fallback(*dataDir, defaultDataDir))
+	if abs, err := filepath.Abs(dataDirPath); err == nil {
+		dataDirPath = abs
+	}
+
 	return Config{
 		Addr:           fallback(*addr, defaultAddr),
-		DataDir:        filepath.Clean(fallback(*dataDir, defaultDataDir)),
+		DataDir:        dataDirPath,
 		KeepDays:       *keepDays,
 		BackupKeepDays: *backupDays,
 		PIN:            fallback(*pin, defaultPIN),

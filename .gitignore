@@ -16,3 +16,7 @@ desktop/*.exe
 
 # 发布包（编译产物 + 打包 zip），不进版本库
 release/
+dist/
+
+# 图标生成脚本的副产物（.ico 本身要进库，预览图不用）
+desktop/assets/tray-preview.png

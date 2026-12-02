@@ -1,0 +1,93 @@
+//go:build windows
+
+package main
+
+import (
+	"log"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/getlantern/systray"
+)
+
+// runTray 把进程挂到右下角托盘，阻塞到用户选「退出」。
+//
+// 必须由 main goroutine 调用：内部要跑 Windows 消息循环，
+// 换到别的 goroutine 上会收不到托盘消息（图标出现但点不动）。
+func runTray(a *app) {
+	systray.Run(
+		func() { onTrayReady(a) },
+		func() { log.Print("托盘已关闭") },
+	)
+}
+
+func onTrayReady(a *app) {
+	systray.SetIcon(trayIcon)
+	systray.SetTooltip("攒票小匣 · 电脑端")
+
+	open := systray.AddMenuItem("打开台账界面", "在浏览器里打开 "+a.consoleURL())
+	if url := a.phoneURL(); url != "" {
+		systray.AddMenuItem("手机连 "+url, "把这个地址填到小程序设置里").Disable()
+	}
+	systray.AddSeparator()
+	dataDir := systray.AddMenuItem("打开数据目录", a.cfg.DataDir)
+	autostart := systray.AddMenuItemCheckbox("开机自动启动", "登录 Windows 后自动在后台跑", autostartEnabled())
+	systray.AddSeparator()
+	quit := systray.AddMenuItem("退出", "停止服务，手机将连不上这台电脑")
+
+	go handleTrayMenu(a, open, dataDir, autostart, quit)
+	go watchQuitSignal(a.cfg.DataDir, systray.Quit)
+
+	hintTrayOnce(a.cfg.DataDir)
+}
+
+func handleTrayMenu(a *app, open, dataDir, autostart, quit *systray.MenuItem) {
+	for {
+		select {
+		case <-open.ClickedCh:
+			openURL(a.consoleURL())
+		case <-dataDir.ClickedCh:
+			openFolder(a.cfg.DataDir)
+		case <-autostart.ClickedCh:
+			toggleAutostart(a, autostart)
+		case <-quit.ClickedCh:
+			systray.Quit()
+			return
+		}
+	}
+}
+
+func toggleAutostart(a *app, item *systray.MenuItem) {
+	if item.Checked() {
+		if err := disableAutostart(); err != nil {
+			notifyUser("关闭开机自启失败：\n\n" + err.Error())
+			return
+		}
+		item.Uncheck()
+		return
+	}
+	if err := enableAutostart(a.cfg.DataDir); err != nil {
+		notifyUser("设置开机自启失败：\n\n" + err.Error())
+		return
+	}
+	item.Check()
+}
+
+// hintTrayOnce 只在第一次运行时说一句：Windows 默认把新图标收进
+// 「显示隐藏的图标」里，不提醒的话用户根本不知道程序跑起来了，
+// 会反复双击 exe（然后被单实例逻辑挡住，看起来像"打不开"）。
+func hintTrayOnce(dataDir string) {
+	marker := filepath.Join(dataDir, ".tray-hint")
+	if _, err := os.Stat(marker); err == nil {
+		return
+	}
+	_ = os.WriteFile(marker, []byte(time.Now().Format(time.RFC3339)), 0o644)
+
+	time.AfterFunc(2*time.Second, func() {
+		notifyUser("攒票小匣已在右下角托盘运行。\n\n" +
+			"· 点托盘图标可以打开界面、退出\n" +
+			"· 关掉浏览器页面不会停止服务\n" +
+			"· 手机要连电脑时，这个程序必须一直开着")
+	})
+}

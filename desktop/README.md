@@ -54,6 +54,31 @@ INVOICE_KEEP_DAYS=30
 
 `-keep-days` 默认 30，设为 0 或负数关闭自动清理（仍可手动清理）。
 
+## 托盘形态与安装包
+
+正式给同事用的时候不再是「双击 bat → 留一个黑窗口」，而是一个托盘常驻程序：
+
+- 双击图标启动后没有窗口，进程挂在右下角托盘，右键（或左键）点图标出菜单：打开台账界面 / 手机连接地址 / 打开数据目录 / 开机自动启动 / 退出
+- 关掉浏览器页面不会停止服务；要让手机连不上，从托盘菜单选「退出」
+- 再双击一次图标不会报错，只会把已开着的界面调出来
+- 日志落在 `data/logs/app-YYYY-MM-DD.log`（保留 14 天）。GUI 进程没有控制台，"双击没反应"只能靠它排查
+
+编译带托盘的版本（`-H windowsgui` 去掉控制台窗口，图标资源靠 `rsrc_windows_amd64.syso`）：
+
+```bash
+go build -trimpath -ldflags "-s -w -H=windowsgui" -o ../dist/invoice-helper-desktop.exe .
+```
+
+打安装包（需要先装 [Inno Setup 6](https://jrsoftware.org/isdl.php)）：
+
+```bash
+desktop\installer\build-installer.bat
+```
+
+产物在 `dist\攒票小匣-电脑端-v<版本>-安装包.exe`。安装包装到 `%LOCALAPPDATA%\Programs\ZanPiaoXiaXia`，`data` 就在 exe 旁边——升级和卸载都不会动台账；需要管理员权限只是为了在装的时候一次性写好 8765/TCP 与 5353/UDP 的防火墙规则。
+
+> 装/卸之前安装程序会往 `data\quit.request` 写一个文件，让正在运行的实例自己收尾退出，进程删掉这个文件即表示已退出；3 秒没反应才 `taskkill`。直接强杀会把正在写的台账切成半截。
+
 ## 小程序如何连接
 
 1. 电脑端启动后，打开 `http://localhost:8765`

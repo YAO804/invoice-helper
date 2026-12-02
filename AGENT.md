@@ -105,6 +105,12 @@ go vet ./...
 11. **`desktop/web/*.js` 是经典脚本，顶层全局名只能有一处定义**：统一用 `render.js` 的 `$`，别在别的脚本里再声明 `function $` / `const $`——两个脚本在浏览器里会互相冲突，后加载的整份脚本直接 SyntaxError，界面只剩「renderStatus is not defined」。`script-order.test.js` 守着这条。
 12. **时间显示一律北京时间（UTC+8）**：后端把文件、事件时间按 UTC RFC3339 存，网页渲染必须经 `desktop/web/time.js` 的 `beijingTime()` / `beijingClock()`；不要用 `toLocaleString`（跟随系统时区，机器时区不对界面就错），也不要直接贴 `item.at` / `item.uploaded_at`。台账的 `created_at` 由 `desktop/internal/ledger` 的 `nowText()` 用 `time.FixedZone("CST", 8*3600)` 生成，不依赖机器时区；控制台「今日接收」也按北京自然日统计（`files.todayRange`），不是 UTC 日期。`time-format.test.js`、`TestNowTextIsBeijing`、`TestTodayRangeIsBeijing` 守着这几处。
 13. **连接状态只有一个来源、一套说法**：所有页面用 `status` 四态（`none` / `checking` / `ok` / `fail`）+ 顶部 `<conn-bar>` 组件，不许再出现「`getBase()` 有值就是已连接」这种判断——那只是「存过地址」。收票页用台账同步当探活、传输页和导出页调 `lanservice.probe()`，**徽标必须由真实请求背书**；文案一律从 `utils/connect-hint.js` 取，页面和组件里不写死状态字。新页面要连电脑就挂 `<conn-bar>`，别自己再画一个徽标。`conn-bar.test.js` 守着「谁挂了、谁没挂、旧徽标有没有回来」。
+14. **电脑端是托盘程序，没有控制台**（2026-12-02 起）：发布版用 `-H windowsgui` 编译，`log` 一律经 `setupLogging` 同时写 `data/logs/`，**新加的错误提示必须同时写日志 + `notifyUser` 弹框**，只写日志等于用户看到"双击没反应"。
+    - 托盘/注册表/浏览器/open 的实现放在 `*_windows.go`，`*_other.go` 提供空实现——这两条路径都要能 `go build`，否则 Linux 上跑测试会断。
+    - `systray.Run` 必须由 main goroutine 调用（内部是 Windows 消息循环），换 goroutine 会"图标在但点不动"。
+    - 退出只有两条路：托盘菜单「退出」和 `data/quit.request`（安装/卸载程序用）。都要走 `app.shutdown()` 让 HTTP 与台账收尾，不要 `os.Exit`。
+    - 开机自启的命令行必须带**绝对** `-data`：Run 键拉起的进程 CWD 在 system32，相对路径会另开一份空台账。`config.Load()` 已把 DataDir 转成绝对路径。
+    - **别删 `data` 目录**：卸载程序只删 `data/logs`，台账、备份、`pin.json` 一律保留。
 
 > 项目约定另记录在 `.workbuddy/memory/MEMORY.md`（不进 Git），每日工作日志在 `.workbuddy/memory/YYYY-MM-DD.md`。
 
