@@ -39,6 +39,15 @@ Name: "chinesesimplified"; MessagesFile: "ChineseSimplified.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: "附加任务："
+; 手机能不能连上，取决于这台电脑上有没有人在跑它，所以默认就开。
+Name: "autostart"; Description: "开机自动启动（推荐）"; GroupDescription: "附加任务："
+
+[Registry]
+; 托盘菜单里的「开机自动启动」是同一项，两边写同一个值，改哪边都生效。
+; 命令行的 -data 必须给绝对路径：Run 键拉起的进程 CWD 在 system32。
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; \
+  ValueName: "攒票小匣"; ValueData: """{app}\{#AppExe}"" -data ""{app}\data"""; \
+  Flags: uninsdeletevalue; Tasks: autostart
 
 [Files]
 Source: "..\..\dist\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
@@ -114,8 +123,17 @@ begin
     StopRunningInstance;
 end;
 
+{ 自启项可能是从托盘菜单里开的，那种情况 [Registry] 的 uninsdeletevalue 管不到，
+  卸载后会在 Run 键里留一条指向已删除 exe 的记录，每次登录白试一遍。 }
+procedure RemoveAutostart;
+begin
+  RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', '{#AppName}');
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usUninstall then
     StopRunningInstance;
+  if CurUninstallStep = usPostUninstall then
+    RemoveAutostart;
 end;
