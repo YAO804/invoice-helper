@@ -43,6 +43,12 @@ Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: 
 [Files]
 Source: "..\..\dist\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
 
+[Dirs]
+; data 是运行时唯一的写入点。安装位置允许用户自己改（比如挪到 D 盘省 C 盘空间），
+; 但有些盘符的根目录只给 Users「读取和执行」，继承下来台账就写不进去，
+; 表现出来是「程序能开、一录发票就报错」，很难查。这里直接把权限钉死。
+Name: "{app}\data"; Permissions: users-modify
+
 [Icons]
 Name: "{group}\{#AppName} 电脑端"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"
 Name: "{autodesktop}\{#AppName} 电脑端"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Tasks: desktopicon
