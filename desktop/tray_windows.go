@@ -39,7 +39,11 @@ func onTrayReady(a *app) {
 	go handleTrayMenu(a, open, dataDir, autostart, quit)
 	go watchQuitSignal(a.cfg.DataDir, systray.Quit)
 
-	hintTrayOnce(a.cfg.DataDir)
+	// 只在看不见界面的启动方式下提醒。手动双击时浏览器已经打开了，
+	// 再弹一个"我在右下角"的框属于添乱。
+	if !a.cfg.OpenOnStart {
+		hintTrayOnce(a.cfg.DataDir)
+	}
 }
 
 func handleTrayMenu(a *app, open, dataDir, autostart, quit *systray.MenuItem) {

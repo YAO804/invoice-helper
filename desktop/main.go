@@ -20,9 +20,14 @@ func main() {
 	lock, err := instance.Acquire(cfg.DataDir)
 	if err != nil {
 		if errors.Is(err, instance.ErrAlreadyRunning) {
-			// 托盘形态下再点一次图标不该报错，把已经开着的界面调出来就够了。
-			log.Print("已有实例在运行，打开现有界面")
-			openURL(consoleURL(cfg.Addr))
+			// 再点一次图标不是错误：把已经开着的那个界面调出来就够了。
+			// 开机自启（-background）撞上已有实例时什么也不做。
+			if cfg.OpenOnStart {
+				log.Print("已有实例在运行，打开现有界面")
+				openURL(consoleURL(cfg.Addr))
+			} else {
+				log.Print("已有实例在运行，本次启动不做事")
+			}
 			return
 		}
 		fail(err)
@@ -35,6 +40,13 @@ func main() {
 	}
 	if err := desktop.start(); err != nil {
 		fail(err)
+	}
+
+	// 双击图标要把界面摆到用户面前，否则他只会看到一个托盘图标，
+	// 分不清是"启动成功"还是"没反应"。开机自启走 -background 跳过这一步。
+	if cfg.OpenOnStart {
+		log.Printf("打开台账界面: %s", desktop.consoleURL())
+		openURL(desktop.consoleURL())
 	}
 
 	runTray(desktop) // 阻塞到用户选「退出」

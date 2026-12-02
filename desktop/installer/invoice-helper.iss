@@ -46,7 +46,7 @@ Name: "autostart"; Description: "开机自动启动（推荐）"; GroupDescripti
 ; 托盘菜单里的「开机自动启动」是同一项，两边写同一个值，改哪边都生效。
 ; 命令行的 -data 必须给绝对路径：Run 键拉起的进程 CWD 在 system32。
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; \
-  ValueName: "攒票小匣"; ValueData: """{app}\{#AppExe}"" -data ""{app}\data"""; \
+  ValueName: "攒票小匣"; ValueData: """{app}\{#AppExe}"" -data ""{app}\data"" -background"; \
   Flags: uninsdeletevalue; Tasks: autostart
 
 [Files]

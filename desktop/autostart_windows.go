@@ -20,6 +20,8 @@ const (
 //
 // 必须带绝对数据目录：Run 键启动的进程没有工作目录（CWD 是 system32），
 // 只写相对路径会让它在系统目录下面另起一份空台账，用户原来的票全"消失"。
+//
+// 还要带 -background：登录时自动起来就弹一个网页，比不启动还烦人。
 func autostartCommand(dataDir string) (string, error) {
 	exe, err := os.Executable()
 	if err != nil {
@@ -28,7 +30,7 @@ func autostartCommand(dataDir string) (string, error) {
 	if exe, err = filepath.Abs(exe); err != nil {
 		return "", err
 	}
-	return `"` + exe + `" -data "` + dataDir + `"`, nil
+	return `"` + exe + `" -data "` + dataDir + `" -background`, nil
 }
 
 func enableAutostart(dataDir string) error {

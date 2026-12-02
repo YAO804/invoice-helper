@@ -21,6 +21,10 @@ type Config struct {
 	KeepDays       int
 	BackupKeepDays int
 	PIN            string
+	// OpenOnStart 决定启动后要不要把台账界面打开。
+	// 默认要开：双击图标却只多了个托盘图标，用户会以为程序没起来。
+	// 开机自启走 -background 关掉它，否则每次登录都弹一个网页。
+	OpenOnStart bool
 }
 
 func Load() Config {
@@ -31,6 +35,7 @@ func Load() Config {
 	backupDays := flag.Int("backup-keep-days", envInt("INVOICE_BACKUP_KEEP_DAYS", defaultBackupDays),
 		"台账备份保留天数（最近 7 天全留，之后每天留一份）")
 	pin := flag.String("pin", env("INVOICE_PIN", defaultPIN), "登录 PIN，首次启动写入数据目录，之后以数据目录为准")
+	background := flag.Bool("background", false, "只在托盘后台运行，不自动打开界面（开机自启使用）")
 	flag.Parse()
 
 	// 数据目录一律转成绝对路径：开机自启的进程没有工作目录（CWD 在 system32），
@@ -46,6 +51,7 @@ func Load() Config {
 		KeepDays:       *keepDays,
 		BackupKeepDays: *backupDays,
 		PIN:            fallback(*pin, defaultPIN),
+		OpenOnStart:    !*background,
 	}
 }
 
