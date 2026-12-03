@@ -44,3 +44,12 @@
 @keyframes send-spin {
   to { transform: rotate(360deg); }
 }
+
+/* 上次发送结果留痕：弹窗点掉之后还能回看"到底发了几张" */
+.send-done {
+  margin-top: 18rpx;
+  padding-top: 14rpx;
+  border-top: 1rpx solid #ecebe6;
+  font-size: 24rpx;
+  color: #0f6e56;
+}

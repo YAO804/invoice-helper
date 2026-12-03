@@ -26,7 +26,9 @@ Page({
     syncedAt: 0,
     syncing: false,
     ledgerCount: 0,
-    sending: false
+    sending: false,
+    // 上一次发送的结果留一行在页面上：弹窗点掉之后就再没有"我到底发了几张"的痕迹
+    lastSent: ''
   },
 
   onShow() {
@@ -70,10 +72,10 @@ Page({
     if (!this.requireReady()) return
     const that = this
     collect.scanDrafts().then(function (r) {
-      // 一张没扫就退出来：用户是改主意了，不是出错，别弹提示添乱
+      // 点「结束发送」和点 × 都走这里。一张都没收下也得说一声，
+      // 否则用户点了按钮什么都没发生，会以为卡死了。
       if (!r.drafts.length) {
-        if (r.cancelled) return
-        return wx.showToast({ title: '没有可发送的内容', icon: 'none' })
+        return wx.showToast({ title: '没有扫到发票，未发送', icon: 'none', duration: 2000 })
       }
       that.send(r.drafts)
     })
@@ -151,6 +153,22 @@ Page({
   /** 发送成功提示：批次号只用来给「查看这批票」收敛列表，不写进文案 */
   showSentResult(summary) {
     const that = this
+
+    // 一张都没进电脑时不装成"已发送"——那等于告诉用户成功，实际什么都没发生
+    if (!summary.sent) {
+      const why = summary.skipped
+        ? '这 ' + summary.skipped + ' 张发票在电脑台账里已经有了，全部跳过。'
+        : '没有可发送的发票。'
+      return wx.showModal({
+        title: '没有发送到电脑',
+        content: why,
+        showCancel: false,
+        success: function () { that.syncLedger() }
+      })
+    }
+
+    that.setData({ lastSent: '上次发送：' + summary.sent + ' 张 · ' + clock() })
+
     const tip = '成功发送 ' + summary.sent + ' 张' +
       (summary.skipped ? '\n跳过重复 ' + summary.skipped + ' 张' : '') +
       (summary.left ? '\n未发送 ' + summary.left + ' 张（单次上限 200 张）' : '') +
@@ -192,3 +210,13 @@ Page({
 function okDraft(r) { return r.ok }
 
 function toDraft(r) { return r.draft }
+
+/** 手机本地时间就够了；北京时区那套是给桌面端台账用的 */
+function clock() {
+  const now = new Date()
+  return pad(now.getHours()) + ':' + pad(now.getMinutes())
+}
+
+function pad(value) {
+  return value < 10 ? '0' + value : String(value)
+}
