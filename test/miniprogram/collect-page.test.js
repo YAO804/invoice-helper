@@ -41,6 +41,8 @@ check('不再有"仍然发送 / 跳过重复"的二选一',
   wxml.indexOf('仍然发送') === -1 && js.indexOf('confirmDuplicates') === -1, true)
 check('重复票面板有确认与全部跳过',
   handlers.indexOf('onDupConfirm') >= 0 && handlers.indexOf('onDupSkip') >= 0, true)
+check('一张没勾就点发送要给下一步提示，不能静默 return',
+  /if \(!this\.data\.dupCount\) \{[\s\S]{0,120}showToast/.test(js), true)
 
 console.log('\n--- 冗余入口已删除 ---')
 check('无查看台账入口', /onLedger|查看台账/.test(wxml + js), false)

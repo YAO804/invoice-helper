@@ -170,7 +170,10 @@ Page({
 
   /** 勾了的号码交出去，没勾的跳过 */
   onDupConfirm() {
-    if (!this.data.dupCount) return
+    // 按钮此时是灰的，但灰button点了没反应会让人以为卡住，得说一句下一步该干嘛
+    if (!this.data.dupCount) {
+      return wx.showToast({ title: '还没勾选，全部不发请点「全部跳过」', icon: 'none', duration: 2200 })
+    }
     const numbers = this.data.dupList
       .filter(function (item) { return item.checked })
       .map(function (item) { return item.number })
