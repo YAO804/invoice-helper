@@ -77,6 +77,17 @@ function reset() {
   run('closeEdit(); closeBatchReimburser(); selectedInvoices.clear(); answerConfirm(false)')
   confirm().hidden = true
 }
+/**
+ * 手动新增除报销人外全必填（见 form-validate.js），空表单点保存会先被校验拦下，
+ * 走不到关闭弹窗那一步——要测保存后的行为，就得先把必填项填齐。
+ */
+function fillNewForm() {
+  $('editNumber').value = 'N9'
+  $('editCode').value = '044031900111'
+  $('editKind').value = '数电票（普通发票）'
+  $('editIssueDate').value = '2026-12-03'
+  $('editTotal').value = '176.99'
+}
 function esc() {
   keyHandlers.forEach((fn) => fn({ key: 'Escape', target: { closest: () => null } }))
 }
@@ -204,7 +215,7 @@ const flush = () => new Promise((resolve) => setImmediate(resolve))
   console.log('\n--- 保存成功不再误弹 ---')
   reset()
   run('openForm(null)')
-  $('editNumber').value = 'N9'
+  fillNewForm()
   await run('saveEdit()')
   check('保存后弹窗已关', modal().hidden, true)
   check('保存后快照清空', run('editSnapshot'), null)
