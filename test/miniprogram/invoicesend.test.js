@@ -14,7 +14,7 @@ function check(name, actual, expected) {
 
 const storage = { desktop_base_url: 'http://192.168.1.20:8765' }
 let stubMatches = {}
-let modalConfirm = false
+let dupChoice = []
 let limitConfirm = false
 let lastSendPayload = null
 let lastCheckPayload = null
@@ -34,13 +34,14 @@ global.wx = {
   },
   showModal(options) {
     lastModal = options
-    const confirm = options.title === '超出单次发送限制' ? limitConfirm : modalConfirm
-    options.success({ confirm: confirm })
+    options.success({ confirm: limitConfirm })
   }
 }
 
 const invoicesend = require('../../miniprogram/utils/invoicesend')
 const draftMaker = require('../../miniprogram/utils/draft')
+
+invoicesend.setDuplicateChooser(function () { return dupChoice })
 
 function draft(number) {
   return {
@@ -53,6 +54,10 @@ function draft(number) {
   }
 }
 
+function sentNumbers() {
+  return lastSendPayload.invoices.map(function (item) { return item.number })
+}
+
 const converted = draftMaker.toInvoice(draft('N1'))
 check('转换发票号码', converted.number, 'N1')
 check('转换价税合计', converted.total, '105.00')
@@ -60,26 +65,44 @@ check('转换报销人', converted.reimburser, '')
 check('已删字段不进入传输', converted.seller_name, undefined)
 check('金额为 0 时留空', draftMaker.toInvoice({ number: 'N0', total_cent: 0 }).total, '')
 
-stubMatches = { N1: { number: 'N1', seller_name: '甲公司' } }
-modalConfirm = false
+stubMatches = { N1: { number: 'N1', total: '105.00' } }
+dupChoice = []
 invoicesend.send([draft('N1'), draft('N2')]).then(function (summary) {
-  check('跳过重复后发送数', summary.sent, 1)
-  check('跳过重复计数', summary.skipped, 1)
-  check('只发送未重复发票', lastSendPayload.invoices.map(function (item) { return item.number }), ['N2'])
+  check('全不勾时发送数', summary.sent, 1)
+  check('全不勾时跳过数', summary.skipped, 1)
+  check('只发未重复的', sentNumbers(), ['N2'])
   check('查重带上代码字段', lastCheckPayload.invoices[0], { number: 'N1', code: '' })
 
+  stubMatches = { N1: { number: 'N1', total: '105.00' } }
+  dupChoice = ['N1']
+  return invoicesend.send([draft('N1'), draft('N5')])
+}).then(function (summary) {
+  check('勾选重复票后发送数', summary.sent, 2)
+  check('勾选重复票后跳过数', summary.skipped, 0)
+
+  stubMatches = { N1: { number: 'N1' }, N2: { number: 'N2' } }
+  dupChoice = ['N2']
+  return invoicesend.send([draft('N1'), draft('N2'), draft('N3')])
+}).then(function (summary) {
+  check('部分勾选时发送数', summary.sent, 2)
+  check('部分勾选时跳过数', summary.skipped, 1)
+  check('只发勾了的那张', sentNumbers(), ['N2', 'N3'])
+
+  invoicesend.setDuplicateChooser(null)
+  stubMatches = { N1: { number: 'N1' } }
+  return invoicesend.send([draft('N1')])
+}).then(function (summary) {
+  check('没有选择器时不发送', summary.sent, 0)
+  check('没有选择器时记为跳过', summary.skipped, 1)
+
+  invoicesend.setDuplicateChooser(function () { return dupChoice })
+
   stubMatches = {}
+  dupChoice = []
   return invoicesend.send([draft('N3'), draft('N4')])
 }).then(function (summary) {
   check('无重复时发送数', summary.sent, 2)
   check('无重复时跳过数', summary.skipped, 0)
-
-  stubMatches = { N1: { number: 'N1', seller_name: '甲公司' } }
-  modalConfirm = true
-  return invoicesend.send([draft('N1'), draft('N5')])
-}).then(function (summary) {
-  check('仍然发送时数量', summary.sent, 2)
-  check('仍然发送时跳过数', summary.skipped, 0)
 
   for (let i = 0; i < 205; i++) many.push(draft('B' + i))
   limitConfirm = false

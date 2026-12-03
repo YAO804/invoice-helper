@@ -28,10 +28,16 @@ Page({
     ledgerCount: 0,
     sending: false,
     // 上一次发送的结果留一行在页面上：弹窗点掉之后就再没有"我到底发了几张"的痕迹
-    lastSent: ''
+    lastSent: '',
+    // 重复票清单：勾选哪些才发
+    dupPanel: false,
+    dupList: [],
+    dupCount: 0
   },
 
   onShow() {
+    // 重复票要不要发由本页画清单来问，utils 只负责把决定问出去
+    invoicesend.setDuplicateChooser(this.chooseDuplicates.bind(this))
     this.refresh()
   },
 
@@ -121,6 +127,72 @@ Page({
         showCancel: false,
         success: function () { that.send(drafts) }
       })
+    })
+  },
+
+  /**
+   * 重复票清单：把「发不发」交回给用户，默认一张都不勾。
+   * 程序不替人决定要不要往台账里塞重复票，只负责把票摆出来。
+   */
+  chooseDuplicates(matches) {
+    const that = this
+    const list = Object.keys(matches).map(function (number) {
+      const item = matches[number] || {}
+      return {
+        number: number,
+        total: item.total || '',
+        date: item.issue_date || '',
+        checked: false
+      }
+    })
+    // 选票期间不该挂着"正在发送"的遮罩，会挡住清单
+    this.setData({ sending: false, dupPanel: true })
+    this.applyDupList(list)
+
+    return new Promise(function (resolve) {
+      that.dupResolve = resolve
+    })
+  },
+
+  onDupToggle(e) {
+    const index = e.currentTarget.dataset.index
+    const list = this.data.dupList.slice()
+    list[index] = Object.assign({}, list[index], { checked: !list[index].checked })
+    this.applyDupList(list)
+  },
+
+  onDupAll() {
+    const all = this.data.dupList.every(function (item) { return item.checked })
+    this.applyDupList(this.data.dupList.map(function (item) {
+      return Object.assign({}, item, { checked: !all })
+    }))
+  },
+
+  /** 勾了的号码交出去，没勾的跳过 */
+  onDupConfirm() {
+    if (!this.data.dupCount) return
+    const numbers = this.data.dupList
+      .filter(function (item) { return item.checked })
+      .map(function (item) { return item.number })
+    this.closeDuplicates(numbers, true)
+  },
+
+  onDupSkip() {
+    this.closeDuplicates([], false)
+  },
+
+  closeDuplicates(numbers, sending) {
+    const resolve = this.dupResolve
+    this.dupResolve = null
+    this.applyDupList([])
+    this.setData({ dupPanel: false, sending: sending })
+    if (resolve) resolve(numbers)
+  },
+
+  applyDupList(list) {
+    this.setData({
+      dupList: list,
+      dupCount: list.filter(function (item) { return item.checked }).length
     })
   },
 

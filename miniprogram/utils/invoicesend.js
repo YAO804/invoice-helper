@@ -3,26 +3,26 @@ const draft = require('./draft')
 
 const MAX_SEND = 200
 
-function matchText(match) {
-  return '价税合计 ' + (match.total || '-') + ' / ' + (match.issue_date || '-')
+// 重复票「发不发」由用户逐张决定，选择界面归页面（清单勾选），
+// 这里只负责把决定问出去，不替用户预设答案。
+let duplicateChooser = null
+
+function setDuplicateChooser(fn) {
+  duplicateChooser = typeof fn === 'function' ? fn : null
 }
 
-function confirmDuplicates(matches) {
-  const numbers = Object.keys(matches)
-  return new Promise(function (resolve) {
-    const lines = numbers.slice(0, 4).map(function (number) {
-      return number + '（' + matchText(matches[number]) + '）'
-    })
-    const more = numbers.length > 4 ? '\n……另有 ' + (numbers.length - 4) + ' 张' : ''
-
-    wx.showModal({
-      title: '发现重复发票',
-      content: '本次有 ' + numbers.length + ' 张发票号码已存在于电脑台账。\n' + lines.join('\n') + more,
-      confirmText: '仍然发送',
-      cancelText: '跳过重复',
-      success: function (r) { resolve(!!r.confirm) },
-      fail: function () { resolve(false) }
-    })
+/**
+ * 问用户要发送哪几张重复票，返回号码数组。
+ *
+ * 没注入选择器（或选择器出错）时一律不发：宁可让人重扫一次，
+ * 也不能替用户把重复票悄悄塞进台账。
+ */
+function askDuplicates(matches) {
+  if (!duplicateChooser) return Promise.resolve([])
+  return Promise.resolve(duplicateChooser(matches)).then(function (chosen) {
+    return Array.isArray(chosen) ? chosen : []
+  }, function () {
+    return []
   })
 }
 
@@ -55,16 +55,19 @@ function sendChecked(invoices, left) {
     const matches = result.matches || {}
     if (!Object.keys(matches).length) return postList(invoices, left)
 
-    return confirmDuplicates(matches).then(function (keepAll) {
-      if (keepAll) return postList(invoices, left)
-      const kept = invoices.filter(function (invoice) {
-        return !matches[invoice.number]
+    return askDuplicates(matches).then(function (chosen) {
+      const picked = {}
+      chosen.forEach(function (number) { picked[number] = true })
+
+      // 重复的只在用户勾了才发；没重复的照常发，不受影响
+      const list = invoices.filter(function (invoice) {
+        return !matches[invoice.number] || picked[invoice.number]
       })
-      if (!kept.length) {
+      if (!list.length) {
         return { sent: 0, skipped: invoices.length, batch: '', left: left }
       }
-      return postList(kept, left).then(function (summary) {
-        summary.skipped = invoices.length - kept.length
+      return postList(list, left).then(function (summary) {
+        summary.skipped = invoices.length - list.length
         return summary
       })
     })
@@ -89,5 +92,6 @@ function send(drafts) {
 
 module.exports = {
   MAX_SEND: MAX_SEND,
-  send: send
+  send: send,
+  setDuplicateChooser: setDuplicateChooser
 }

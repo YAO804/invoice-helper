@@ -24,13 +24,23 @@ const handlers = []
 const bindRe = /bindtap="([^"]+)"/g
 let m
 while ((m = bindRe.exec(wxml)) !== null) handlers.push(m[1])
-check('bindtap 入口集合', handlers.slice().sort(),
-  ['onBatchScan', 'onImport', 'onScan', 'onSettings', 'onTransfer'])
+
+// 只认卡片里的主入口；重复票清单那些按钮属于面板内部，单独管
+const entries = ['onBatchScan', 'onImport', 'onScan', 'onSettings', 'onTransfer']
+check('五张卡片入口齐全', entries.every(function (h) { return handlers.indexOf(h) >= 0 }), true)
 
 const methods = new Set()
 const methodRe = /^\s{2}(on[A-Za-z0-9_]+)\s*\(/gm
 while ((m = methodRe.exec(js)) !== null) methods.add(m[1])
 check('每个 bindtap 都有对应方法', handlers.every(function (h) { return methods.has(h) }), true)
+
+console.log('\n--- 重复票交给用户逐张挑 ---')
+check('有重复票清单面板', wxml.indexOf('dupPanel') > 0, true)
+check('清单默认一张不勾', js.indexOf('checked: false') > 0, true)
+check('不再有"仍然发送 / 跳过重复"的二选一',
+  wxml.indexOf('仍然发送') === -1 && js.indexOf('confirmDuplicates') === -1, true)
+check('重复票面板有确认与全部跳过',
+  handlers.indexOf('onDupConfirm') >= 0 && handlers.indexOf('onDupSkip') >= 0, true)
 
 console.log('\n--- 冗余入口已删除 ---')
 check('无查看台账入口', /onLedger|查看台账/.test(wxml + js), false)
