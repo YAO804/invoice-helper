@@ -31,4 +31,13 @@
 
   <view class="foot tiny muted">本工具仅做信息采集与归档辅助，不查验发票真伪。真伪以国家税务总局查验平台结果为准。</view>
 
+  <!-- 发送期间必须有个明确的"正在发"：电脑在隔壁、网络一卡，
+       没有这个遮罩用户根本分不清是没发还是发失败了 -->
+  <view wx:if="{{sending}}" class="send-mask" catchtouchmove="noop">
+    <view class="send-box">
+      <view class="send-spin"></view>
+      <view class="send-tip">正在发送到电脑…</view>
+    </view>
+  </view>
+
 </view>

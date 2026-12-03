@@ -69,7 +69,14 @@ Page({
   onScan() {
     if (!this.requireReady()) return
     const that = this
-    collect.scanDrafts().then(function (r) { that.send(r.drafts) })
+    collect.scanDrafts().then(function (r) {
+      // 一张没扫就退出来：用户是改主意了，不是出错，别弹提示添乱
+      if (!r.drafts.length) {
+        if (r.cancelled) return
+        return wx.showToast({ title: '没有可发送的内容', icon: 'none' })
+      }
+      that.send(r.drafts)
+    })
   },
 
   onBatchScan() {
@@ -86,13 +93,9 @@ Page({
       const tip = r.duplicates ? '扫到的 ' + r.duplicates + ' 张都与已有票重复，已跳过' : '没有扫到发票'
       return wx.showToast({ title: tip, icon: 'none', duration: 2500 })
     }
-    const repeatTip = r.duplicates ? '\n跳过重复 ' + r.duplicates + ' 张。' : ''
-    wx.showModal({
-      title: '批量扫码完成',
-      content: '本次收下 ' + r.drafts.length + ' 张。' + repeatTip,
-      showCancel: false,
-      success: () => this.send(r.drafts)
-    })
+    // 扫完直接发。中间再塞一个"确定"只会让人怀疑到底发没发出去，
+    // 状态交给发送遮罩和结果弹窗说。
+    this.send(r.drafts)
   },
 
   onImport() {
@@ -177,6 +180,9 @@ Page({
     if (!this.requireReady()) return
     wx.switchTab({ url: '/pages/transfer/transfer' })
   },
+
+  /** 发送遮罩上兜住滑动手势，别让底下的页面跟着滚 */
+  noop() {},
 
   onSettings() {
     wx.switchTab({ url: '/pages/settings/settings' })

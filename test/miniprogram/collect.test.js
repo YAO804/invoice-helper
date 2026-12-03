@@ -43,13 +43,18 @@ function fakeFs() {
 
 let scanResult = { result: '' }
 let chooseResult = { tempFiles: [] }
+let modalCount = 0
 
 global.wx = {
   env: { USER_DATA_PATH: '/usr' },
   getFileSystemManager: fakeFs,
-  scanCode(o) { o.success && o.success(scanResult) },
+  scanCode(o) {
+    if (scanResult.cancel) return o.fail && o.fail({ errMsg: 'scanCode:fail cancel' })
+    o.success && o.success(scanResult)
+  },
   chooseMessageFile(o) { o.success && o.success(chooseResult) },
-  showModal(o) { o.success && o.success({ confirm: false }) }
+  showModal(o) { modalCount++; o.success && o.success({ confirm: false }) },
+  showToast() {}
 }
 
 const collect = require('../../miniprogram/utils/collect')
@@ -126,6 +131,22 @@ collect.scanDraft().then(function (r) {
 }).then(function (r) {
   check('扫码收集到 1 张', r.drafts.length, 1)
   check('草稿号码正确', r.drafts[0].number, '26932000001877489821')
+
+  console.log('\n--- 点左上角 × 不是失败 ---')
+  scanResult = { cancel: true }
+  return collect.scanDraft()
+}).then(function (r) {
+  check('取消被单独标出来', r.cancelled, true)
+  check('取消不套"扫码失败"', r.message, '已取消扫码')
+  check('取消时 ok 为 false', r.ok, false)
+
+  console.log('\n--- 一张没扫就退出：不再追问 ---')
+  modalCount = 0
+  return collect.scanDrafts()
+}).then(function (r) {
+  check('取消时不弹继续确认', modalCount, 0)
+  check('没有冒充成草稿', r.drafts.length, 0)
+  check('返回取消标记', r.cancelled, true)
 
   console.log('\n' + (failCount === 0 ? '全部通过' : failCount + ' 项失败'))
   process.exit(failCount === 0 ? 0 : 1)

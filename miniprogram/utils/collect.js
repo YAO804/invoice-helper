@@ -26,6 +26,11 @@ function success(item, message) {
   return { ok: true, draft: item, message: message }
 }
 
+/** 用户在原生扫码界面按左上角 × / 手机返回键，errMsg 是 "scanCode:fail cancel" */
+function isCancel(message) {
+  return /cancel/i.test(message || '')
+}
+
 /** S2/S3：扫二维码 → 明文串草稿 */
 function scanDraft() {
   return new Promise(function (resolve) {
@@ -47,7 +52,16 @@ function scanDraft() {
         }
         resolve(fail('无法识别的二维码内容'))
       },
-      fail: function (err) { resolve(fail('扫码失败：' + (err.errMsg || ''))) }
+      fail: function (err) {
+        const msg = err.errMsg || ''
+        // 取消不是失败，是"我扫完了"。包成 error 会让界面问一句
+        // "扫码失败：scanCode:fail cancel，要继续吗"，用户根本不知道自己成功没有。
+        if (isCancel(msg)) {
+          resolve({ ok: false, cancelled: true, message: '已取消扫码' })
+          return
+        }
+        resolve(fail('扫码失败：' + msg))
+      }
     })
   })
 }
@@ -118,25 +132,48 @@ function confirm(title, content) {
     wx.showModal({
       title: title,
       content: content,
-      confirmText: '继续',
+      confirmText: '继续扫',
+      cancelText: '结束发送',
       success: function (r) { resolve(!!r.confirm) },
       fail: function () { resolve(false) }
     })
   })
 }
 
-/** 连续扫码：每扫一张问一次是否继续，返回内存里的草稿数组 */
+/**
+ * 连续扫码：每扫一张问一次是否继续，返回内存里的草稿数组。
+ *
+ * 点 × 结束和点弹窗里的「结束发送」是同一个意思——收下已扫的、退出，
+ * 所以取消分支不再问任何问题。
+ */
 function scanDrafts() {
   const drafts = []
-  function step() {
+
+  function collected() {
+    return { ok: true, drafts: drafts, cancelled: true }
+  }
+
+  function next() {
     return scanDraft().then(function (r) {
+      if (r.cancelled) return collected()
+      // 收下的张数由紧接着那个弹窗的标题来说（「已收 N 张」），
+      // 这里再弹 toast 会被弹窗盖掉，反而像闪了一下
       if (r.ok) drafts.push(r.draft)
-      return confirm('继续扫码？', r.ok ? '已收集 ' + drafts.length + ' 张' : r.message)
-    }).then(function (go) {
-      return go ? step() : { ok: true, drafts: drafts }
+      return askNext(drafts.length, r).then(function (go) {
+        return go ? next() : collected()
+      })
     })
   }
-  return step()
+
+  return next()
+}
+
+/** 收下时问「继续还是结束发送」，没收下只说原因 */
+function askNext(count, result) {
+  return confirm(
+    result.ok ? '已收 ' + count + ' 张' : '这张没收下',
+    result.ok ? '继续扫下一张，还是结束并发送到电脑？' : result.message
+  )
 }
 
 module.exports = {

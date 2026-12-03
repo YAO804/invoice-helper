@@ -113,7 +113,9 @@ function scanBatch() {
           return next()
         })
       }
-      if (isCancel(r.message)) return done(drafts, true, duplicates)
+      // collect.scanDraft 已经把"点 × 取消"标出来了，message 兜底只是为了
+      // 兼容别的失败来源（相机权限之类）里带 cancel 字样的错误
+      if (r.cancelled || isCancel(r.message)) return done(drafts, true, duplicates)
       if (SKIPPABLE.test(r.message || '')) {
         wx.showToast({ title: r.message, icon: 'none' })
         return next()
