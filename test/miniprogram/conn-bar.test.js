@@ -99,7 +99,8 @@ check('收票页给按钮加置灰类', collectWxml.indexOf('btn-off') >= 0, tru
 check('页面用 ready 判断', collectWxml.indexOf('{{ready ?') >= 0, true)
 check('置灰样式有定义', read('app.wxss').indexOf('.btn.btn-off') >= 0, true)
 const collectJs = read('pages/collect/collect.js')
-check('扫描/导入/归档都有前置拦截', (collectJs.match(/if \(!this\.requireReady\(\)\) return/g) || []).length >= 4, true)
+// 扫码/导入/归档三个入口，合并掉批量扫码后就是三处，多一处少一处都不对
+check('扫码/导入/归档都有前置拦截', (collectJs.match(/if \(!this\.requireReady\(\)\) return/g) || []).length, 3)
 check('拦截时给出下一步', collectJs.indexOf('还没连上电脑，先点顶部状态条去连接') >= 0, true)
 
 console.log('\n' + (failCount === 0 ? '全部通过' : '失败 ' + failCount + ' 项'))

@@ -7,7 +7,6 @@
  */
 
 const collect = require('../../utils/collect')
-const scanbatch = require('../../utils/scanbatch')
 const invoicesend = require('../../utils/invoicesend')
 const ledger = require('../../utils/ledger')
 const lanservice = require('../../utils/lanservice')
@@ -74,36 +73,22 @@ Page({
     return false
   },
 
+  /**
+   * 扫码收票：进去就连续扫，扫够点左上角 × 结束。
+   *
+   * 没有"单次"和"批量"之分——扫一张也是连续扫码的自然结果，
+   * 分开做成两个按钮只会逼用户先判断"我这次算单次还是批量"。
+   */
   onScan() {
     if (!this.requireReady()) return
     const that = this
     collect.scanDrafts().then(function (r) {
-      // 点「结束发送」和点 × 都走这里。一张都没收下也得说一声，
-      // 否则用户点了按钮什么都没发生，会以为卡死了。
       if (!r.drafts.length) {
-        return wx.showToast({ title: '没有扫到发票，未发送', icon: 'none', duration: 2000 })
+        // 一张都没收下也得说一声，否则点了按钮什么都没发生，会以为卡死
+        return wx.showToast({ title: '没有扫到发票，未发送', icon: 'none', duration: 2500 })
       }
-      that.send(r.drafts)
+      that.send(r.drafts, r.skipped)
     })
-  },
-
-  onBatchScan() {
-    if (!this.requireReady()) return
-    const that = this
-    scanbatch.notice().then(function (go) {
-      if (!go) return
-      return scanbatch.scanBatch().then(function (r) { that.finishBatch(r) })
-    })
-  },
-
-  finishBatch(r) {
-    if (!r.drafts.length) {
-      const tip = r.duplicates ? '扫到的 ' + r.duplicates + ' 张都与已有票重复，已跳过' : '没有扫到发票'
-      return wx.showToast({ title: tip, icon: 'none', duration: 2500 })
-    }
-    // 扫完直接发。中间再塞一个"确定"只会让人怀疑到底发没发出去，
-    // 状态交给发送遮罩和结果弹窗说。
-    this.send(r.drafts)
   },
 
   onImport() {
@@ -200,7 +185,7 @@ Page({
   },
 
   /** 统一出口：没连电脑就先提示，连上后走查重 → 发送 → 重新同步 */
-  send(drafts) {
+  send(drafts, localSkipped) {
     if (!drafts || !drafts.length) {
       return wx.showToast({ title: '没有可发送的内容', icon: 'none' })
     }
@@ -221,13 +206,15 @@ Page({
         })
       }
       if (summary.cancelled) return
-      that.showSentResult(summary)
+      that.showSentResult(summary, localSkipped)
     })
   },
 
   /** 发送成功提示：批次号只用来给「查看这批票」收敛列表，不写进文案 */
-  showSentResult(summary) {
+  showSentResult(summary, localSkipped) {
     const that = this
+    // 本地去重丢掉的（同一张扫了两遍）也得说，否则扫三次只发一张会让人以为漏了
+    const skipped = (summary.skipped || 0) + (localSkipped || 0)
 
     // 一张都没进电脑时不装成"已发送"——那等于告诉用户成功，实际什么都没发生
     if (!summary.sent) {
@@ -245,7 +232,7 @@ Page({
     that.setData({ lastSent: '上次发送：' + summary.sent + ' 张 · ' + clock() })
 
     const tip = '成功发送 ' + summary.sent + ' 张' +
-      (summary.skipped ? '\n跳过重复 ' + summary.skipped + ' 张' : '') +
+      (skipped ? '\n跳过重复 ' + skipped + ' 张' : '') +
       (summary.left ? '\n未发送 ' + summary.left + ' 张（单次上限 200 张）' : '') +
       '\n电脑台账会把报销人为空的标成待补录。'
 

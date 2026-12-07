@@ -9,8 +9,12 @@
 
 const einvoice = require('./einvoice')
 const draft = require('./draft')
+const ledger = require('./ledger')
 
 const FS = wx.getFileSystemManager()
+
+/** 这些失败是"这张码不对"，提示一句继续扫下一张就行；相机权限之类才该停下来 */
+const SKIPPABLE = /无法识别|链接型|字段不足/
 
 function extOf(name) {
   const s = String(name || '')
@@ -127,53 +131,75 @@ function fileDraft() {
   })
 }
 
-function confirm(title, content) {
-  return new Promise(function (resolve) {
-    wx.showModal({
-      title: title,
-      content: content,
-      confirmText: '继续扫',
-      cancelText: '结束发送',
-      success: function (r) { resolve(!!r.confirm) },
-      fail: function () { resolve(false) }
-    })
-  })
-}
-
 /**
- * 连续扫码：每扫一张问一次是否继续，返回内存里的草稿数组。
+ * 连续扫码：扫到用户点左上角 × 为止，全程不弹模态框。
  *
- * 点 × 结束和点弹窗里的「结束发送」是同一个意思——收下已扫的、退出，
- * 所以取消分支不再问任何问题。
+ * 扫码是节奏活。原来每扫一张都弹「继续扫还是结束发送」，点完"继续"
+ * 还得重新进一次原生扫码页（每次 0.8~1.2 秒 + 闪一下），扫五张就是五轮折腾。
+ * 现在反馈只用 toast + 震动：扫上了没有必须当场知道，但要不要结束不替用户问。
+ *
+ * 判重分两层，处理方式不同：
+ *   - 本批次扫到两次同一张：不收第二张。往台账里塞两份一样的票永远是错的，
+ *     没有"要不要"的空间，提示一句就够。
+ *   - 电脑台账里已有：照收，只提示。发不发由结束时的清单让用户逐张勾，
+ *     跟发送前服务端查重走同一个面板，口径只有一套。
+ *
+ * 返回 { ok, drafts, cancelled, skipped, known }：
+ *   skipped 是本批次内被去重掉的张数，known 是台账里已有的张数，都只为文案服务。
  */
 function scanDrafts() {
   const drafts = []
+  const seen = {}
+  let skipped = 0
+  let known = 0
 
-  function collected() {
-    return { ok: true, drafts: drafts, cancelled: true }
+  function collected(cancelled) {
+    return { ok: true, drafts: drafts, cancelled: !!cancelled, skipped: skipped, known: known }
   }
 
   function next() {
     return scanDraft().then(function (r) {
-      if (r.cancelled) return collected()
-      // 收下的张数由紧接着那个弹窗的标题来说（「已收 N 张」），
-      // 这里再弹 toast 会被弹窗盖掉，反而像闪了一下
-      if (r.ok) drafts.push(r.draft)
-      return askNext(drafts.length, r).then(function (go) {
-        return go ? next() : collected()
-      })
+      if (r.ok) {
+        const item = r.draft
+        const key = draft.dedupeKey(item)
+        // 号码为空的票（版式文件）不参与判重，键会退化成 "|"，两张空票会互相误杀
+        if (item.number && seen[key]) {
+          skipped++
+          note(drafts.length, '这张已经收过了')
+          return next()
+        }
+        if (item.number) seen[key] = true
+        // 台账镜像可能没同步过，查不到不代表不重复——发送前还有一次服务端查重兜底
+        const inLedger = item.number ? ledger.findDuplicate(item) : null
+        if (inLedger) known++
+        drafts.push(item)
+        note(drafts.length, inLedger ? '已收 ' + drafts.length + ' 张 · 台账已有' : '')
+        return next()
+      }
+      if (r.cancelled) return collected(true)
+      if (SKIPPABLE.test(r.message || '')) {
+        wx.showToast({ title: r.message, icon: 'none' })
+        return next()
+      }
+      // 相机打不开这类真失败必须停下来，否则会疯狂重试弹提示
+      wx.showToast({ title: r.message, icon: 'none', duration: 2500 })
+      return collected(false)
     })
   }
 
   return next()
 }
 
-/** 收下时问「继续还是结束发送」，没收下只说原因 */
-function askNext(count, result) {
-  return confirm(
-    result.ok ? '已收 ' + count + ' 张' : '这张没收下',
-    result.ok ? '继续扫下一张，还是结束并发送到电脑？' : result.message
-  )
+/**
+ * 扫码过程中的轻反馈：不打断，只回答"这张收上了没"。
+ * 第一张顺带说清怎么结束——原生扫码界面只有左上角 ×，不说用户找不到出口。
+ */
+function note(count, message) {
+  let title = message
+  // toast 的 title 太长会被截断，第一张这句控制在 12 字以内
+  if (!title) title = count === 1 ? '已收 1 张，点 × 结束' : '已收 ' + count + ' 张'
+  wx.showToast({ title: title, icon: 'none', duration: count === 1 ? 2000 : 1200 })
+  if (wx.vibrateShort) wx.vibrateShort({ type: 'light', fail: function () {} })
 }
 
 module.exports = {

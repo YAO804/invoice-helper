@@ -11,10 +11,8 @@
 
   <view class="card">
     <view class="card-t" style="margin-bottom:14rpx">扫码</view>
-    <view class="btn btn-block {{ready ? '' : 'btn-off'}}" bindtap="onScan" hover-class="{{ready ? 'btn-hover' : 'none'}}">扫数电票二维码</view>
-    <view class="tiny muted" style="margin-top:14rpx">每扫一张会问是否继续。二维码只有号码、金额、日期，报销人发送后到电脑端补录。</view>
-    <view class="btn btn-ghost btn-block {{ready ? '' : 'btn-off'}}" style="margin-top:16rpx" bindtap="onBatchScan" hover-class="{{ready ? 'btn-hover' : 'none'}}">批量连续扫码</view>
-    <view class="tiny muted" style="margin-top:14rpx">一次扫很多张时用这个：点左上角 × 或手机返回键结束，每 10 张也会问一次。扫完一次性发送。</view>
+    <view class="btn btn-block {{ready ? '' : 'btn-off'}}" bindtap="onScan" hover-class="{{ready ? 'btn-hover' : 'none'}}">扫码收票</view>
+    <view class="tiny muted" style="margin-top:14rpx">可以连着扫：每张会提示已收几张，扫够点左上角 × 结束并发送。重复的票当场提醒，发不发在发送前的清单里勾。二维码只有号码、金额、日期，报销人发送后到电脑端补录。</view>
     <view wx:if="{{lastSent}}" class="send-done">{{lastSent}}</view>
   </view>
 

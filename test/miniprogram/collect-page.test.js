@@ -26,13 +26,20 @@ let m
 while ((m = bindRe.exec(wxml)) !== null) handlers.push(m[1])
 
 // 只认卡片里的主入口；重复票清单那些按钮属于面板内部，单独管
-const entries = ['onBatchScan', 'onImport', 'onScan', 'onSettings', 'onTransfer']
-check('五张卡片入口齐全', entries.every(function (h) { return handlers.indexOf(h) >= 0 }), true)
+const entries = ['onImport', 'onScan', 'onSettings', 'onTransfer']
+check('四张卡片入口齐全', entries.every(function (h) { return handlers.indexOf(h) >= 0 }), true)
 
 const methods = new Set()
 const methodRe = /^\s{2}(on[A-Za-z0-9_]+)\s*\(/gm
 while ((m = methodRe.exec(js)) !== null) methods.add(m[1])
 check('每个 bindtap 都有对应方法', handlers.every(function (h) { return methods.has(h) }), true)
+
+console.log('\n--- 扫码只有一个入口，没有单次/批量之分 ---')
+check('没有批量扫码按钮', /onBatchScan|批量连续扫码/.test(wxml + js), false)
+check('扫码按钮只有一个', (wxml.match(/bindtap="onScan"/g) || []).length, 1)
+check('不再有"每扫一张会问是否继续"的旧文案', wxml.indexOf('每扫一张会问') === -1, true)
+check('说明里讲清怎么结束', wxml.indexOf('点左上角 × 结束') > 0, true)
+check('页面不再自己弹继续确认', /scanbatch|askNext/.test(js), false)
 
 console.log('\n--- 重复票交给用户逐张挑 ---')
 check('有重复票清单面板', wxml.indexOf('dupPanel') > 0, true)

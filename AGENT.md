@@ -43,7 +43,7 @@ invoice-helper/
 │   └── README.md
 ├── shared/protocol.md          # 两端通信协议（当前 v0.9）
 ├── test/
-│   ├── miniprogram/            # 小程序 Node 回归测试（23 套 / 798 项检查）
+│   ├── miniprogram/            # 小程序 Node 回归测试（22 套 / 796 项检查）
 │   ├── desktop/                # 电脑端网页 Node 回归测试（22 套 / 551 项检查；Go 单测在 desktop/internal 各包内）
 │   └── integration/            # 两端联调预留
 ├── docs/                       # requirements / miniprogram-plan / spike
@@ -76,7 +76,7 @@ cd desktop && go run .
 **回归测试**（改动后必跑）：
 
 ```bash
-# 小程序 23 套，共 798 项检查
+# 小程序 22 套，共 796 项检查
 for f in test/miniprogram/*.test.js; do node "$f" || exit 1; done
 
 # 电脑端网页 22 套，共 551 项检查
@@ -209,7 +209,7 @@ sort = created | issued | number | reimburser   // 默认 created（录入时间
 - `einvoice.js`：XML 树 + 完整路径取值、标签 dump、二维码解析（最长，历史债）。
 - `draft.js`：纯函数。二维码/XML/版式文件 → 草稿，金额分↔元、判重键、号码位数校验、转电脑端 payload。
 - `ledger.js`：电脑台账的内存镜像。拼查询串、`sync()` 拉取、卡片映射、判重索引（同键保留最早一条）、重复组。
-- `collect.js` / `scanbatch.js`：扫码与文件导入 / 批量连续扫码（扫到取消、每 10 张确认、重复靠镜像当场弹窗）。
+- `collect.js`：扫码与文件导入。**扫码只有一个入口**：连续扫到用户点左上角 × 为止，全程不弹模态框，每张 toast + 震动反馈；判重分两层——本批次扫到两次同一张直接不收，电脑台账里已有的照收但提示，发不发交给发送前的清单。`scanbatch.js` 已并入这里，不要再拆出去。
 - `zip.js` / `fsx.js`：ZIP-OFD 结构探测 / 私有目录读写（只剩 M0 验证页在用）。
 - `lanservice.js`：桌面端地址、**探活 `probe()`（GET `/api/health`，2s 超时，不带 PIN、不抛错，只回 `true`/`false`）**、心跳、查重、发送、上传、台账只读拉取、导出地址、待取文件的下载地址/删除/清理。
 - `filesend.js`：原件上传（只支持微信会话文件），本地留 100 条发送历史，单文件 20MB、单次 20 个；
@@ -326,8 +326,8 @@ registry.json   设备与事件记录
 
 ## 9. 测试体系
 
-- **小程序 23 套 / 798 项检查**（Node 直接跑，模拟 `wx` API 与内存 FS）：
-  `lanservice 69`（含探活：认 /api/health、不带 PIN 头、没地址不发请求）、`einvoice 60`、`list 53`、`settings 68`（失败统一弹模态框说原因和下一步、取消静默、两种二维码合并入口、状态卡主按钮随状态换词、断开要二次确认且只清本机地址、过期的探活结果不许盖掉刚连上的成功）、`transfer 41`、`draft 36`、`discover 34`（多网卡/无效 IP 过滤、找到但连不上与没找到分开提示、扫码取消标记 cancelled）、`ledger 38`（含 `latest_created_at` 取日期部分、列表时间精简格式、批次参数拼装与清空）、`collect 37`（含扫码取消不算失败、取消不追问）、`filesend 31`、`filetake 29`、`scanbatch 27`、`auth 22`（PIN 存储、登录码解析、登录确认接口、改 PIN）、`connect-hint 72`（失败文案归类：原因判对、401/request:fail 不漏给用户、判断顺序不误判；状态条 `barView` 与状态卡 `cardView` 同一套结论）、`invoicesend 18`、`zip 14`、`selection 13`、`collect-page 12`（收票页四卡结构、bindtap 与方法一一对应、冗余入口不回归、导入/归档文案区分）、`conn-bar 43`（状态条组件四件套、全局注册、四个页面挂载、详情与设置页不挂、旧徽标不许回来、导出页不再「存过地址就当连上」、设置页自己有状态卡且旧的「状态：已配置」不许回来）、`collect-status 18`（收票页状态机：没配地址说未连接、请求失败说连不上并给连接入口、同步成功才说已连接、中途断线立刻改口且张数清零）、`list-layout 23`（台账页三层结构、概览不留四等分统计条、最近录入降级为 pill、列表项不放 12 位代码、空态一键去收票）、`collect-send 19`（发送弹窗查看这批票：确认跳转、稍后不跳、无批次单按钮）、`fsx 11`。
+- **小程序 22 套 / 796 项检查**（Node 直接跑，模拟 `wx` API 与内存 FS）：
+  `lanservice 69`（含探活：认 /api/health、不带 PIN 头、没地址不发请求）、`einvoice 60`、`list 53`、`settings 68`（失败统一弹模态框说原因和下一步、取消静默、两种二维码合并入口、状态卡主按钮随状态换词、断开要二次确认且只清本机地址、过期的探活结果不许盖掉刚连上的成功）、`transfer 41`、`draft 36`、`discover 34`（多网卡/无效 IP 过滤、找到但连不上与没找到分开提示、扫码取消标记 cancelled）、`ledger 38`（含 `latest_created_at` 取日期部分、列表时间精简格式、批次参数拼装与清空）、`collect 55`（扫码流：连扫不弹窗、第一张说清怎么结束、批次内重复只收一次、台账重复照收只提示、取消不追问、相机失败中止）、`filesend 31`、`filetake 29`、`auth 22`（PIN 存储、登录码解析、登录确认接口、改 PIN）、`connect-hint 72`（失败文案归类：原因判对、401/request:fail 不漏给用户、判断顺序不误判；状态条 `barView` 与状态卡 `cardView` 同一套结论）、`invoicesend 23`（重复票清单：全不勾、部分勾、无选择器一律不发、无重复、超限）、`zip 14`、`selection 13`、`collect-page 22`（收票页四卡结构、扫码只有一个入口且没有单次/批量之分、bindtap 与方法一一对应、冗余入口不回归、导入/归档文案区分）、`conn-bar 42`（状态条组件四件套、全局注册、四个页面挂载、详情与设置页不挂、旧徽标不许回来、导出页不再「存过地址就当连上」、设置页自己有状态卡且旧的「状态：已配置」不许回来）、`collect-status 18`（收票页状态机：没配地址说未连接、请求失败说连不上并给连接入口、同步成功才说已连接、中途断线立刻改口且张数清零）、`list-layout 23`（台账页三层结构、概览不留四等分统计条、最近录入降级为 pill、列表项不放 12 位代码、空态一键去收票）、`collect-send 21`（发送弹窗查看这批票：确认跳转、稍后不跳、无批次单按钮、本地去重张数计入跳过）、`fsx 11`。
 - **电脑端网页 22 套 / 551 项检查**（`vm.runInThisContext` + 假 DOM / 假 XHR，直接加载 `desktop/web/*.js`）：
   `invoice-row 25`（台账行渲染：9 列、不再有批次列、录入时间拆行、标移到号码下面、转义与空列表）、`preview 25`（预览弹层：打开、关闭、不可预览格式只提示、文本转义与体积上限）、`ledger-render 23`（选中合计金额按分累加）、`events 24`（事件类型中文标签，含扫描后端 `MarkEvent` 校验无遗漏；事件时间必须是北京时间）、`reimburser-fill 49`（粘贴解析、建议池去重与按出现次数排序（常用的排前、筛选后不缩水、无筛选时按全量重建让改名后的旧值消失）、复制按钮有无、批量填报销人走页面内模态框：打开/取消/提交/留空清空、开票日期用原生日期选择器：旧格式归一成 ISO、认不出的脏值保存时原样保留不被抹掉）、`suggest 42`（自绘历史值浮层：聚焦展开、打字过滤、最多 8 条、上下键 + 回车选值、Esc 只收浮层、选完补发 change、数据刷新同步、浮层自身滚动不收起、刚填过的置顶、超过 8 条时给出「共 N 位」总数提示）、`stat-filter 21`（统计卡片与筛选面板双向同步、最近录入按日期筛并取全表口径）、`upload-progress 14`（批量上传回调下标从 0 起，一个文件只占一行）、`logout 10`（退出按钮绑定、POST logout、重载回登录态、失败提示）、`script-order 4`（按 index.html 顺序加载全部脚本，防顶层声明冲突把 render.js 整份搞挂）、`filter-panel 31`（查询参数拼装、不再发送 keyword/batch、重置与计数、colgroup/表头/行三处列数一致、表头必须跟随列内容对齐：文字列左、金额和操作右，不许改回统一居中；操作列与金额列一样补 14px 右内边距）、`time-format 22`（UTC 串统一换北京时间、带偏移按绝对时刻算、本地文本不二次 +8、系统时区改成 UTC 后结果不变）。
 - **电脑端**：Go 标准测试分布在 `internal/api`、`internal/files`、`internal/ledger`、`internal/registry`、`internal/discovery` 各包内。

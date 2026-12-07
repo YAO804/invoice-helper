@@ -187,8 +187,7 @@ invoice-helper/
 │       ├── fsx.js               # 私有目录读写（只剩 M0 验证页在用）
 │       ├── draft.js             # 纯函数：二维码/XML → 草稿、金额分↔元、判重键、号码校验
 │       ├── ledger.js            # 电脑台账的内存镜像：查询串、sync、卡片映射、判重索引
-│       ├── collect.js           # 扫码与文件导入草稿（不落盘）
-│       ├── scanbatch.js         # 批量连续扫码（扫到取消为止，重复靠内存镜像判断）
+│       ├── collect.js           # 扫码（唯一入口：连续扫到取消，全程不弹窗）与文件导入草稿（不落盘）
 │       ├── exportflow.js        # 把已落盘文件逐个转发到微信聊天
 │       ├── lanservice.js        # 桌面端连接、心跳、查重、发票发送、台账只读拉取、导出地址
 │       ├── filesend.js          # 原件上传：发送历史（30 天）、电脑已收列表、批量删
@@ -214,8 +213,7 @@ invoice-helper/
 │   │   ├── ledger.test.js       # 查询串、远程快照、判重索引、重复组，27 项
 │   │   ├── list.test.js         # 台账页：未连接空态、筛选排序请求、错误兜底，53 项
 │   │   ├── list-layout.test.js  # 台账页结构：概览/筛选/列表三层，23 项
-│   │   ├── collect.test.js      # 扫码/文件导入回归，31 项（模拟 wx API）
-│   │   ├── scanbatch.test.js    # 批量扫码交互与重复提示回归，27 项
+│   │   ├── collect.test.js      # 扫码流与文件导入回归，55 项（模拟 wx API）
 │   │   ├── lanservice.test.js   # 地址、心跳节奏、查重、发送、台账拉取与导出地址，52 项
 │   │   ├── filesend.test.js     # 发送历史 30 天裁剪、电脑已收列表与删除，31 项
 │   │   ├── filetake.test.js     # 取文件：格式判断、下载地址、批量接收容错，29 项
@@ -248,7 +246,6 @@ node test/miniprogram/collect-page.test.js
 node test/miniprogram/collect-send.test.js
 node test/miniprogram/collect-status.test.js
 node test/miniprogram/conn-bar.test.js
-node test/miniprogram/scanbatch.test.js
 node test/miniprogram/lanservice.test.js
 node test/miniprogram/filesend.test.js
 node test/miniprogram/filetake.test.js

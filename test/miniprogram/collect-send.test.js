@@ -81,5 +81,12 @@ pageConfig.showSentResult.call(that, { sent: 0 })
 check('标题是没发送', modal.title, '没有发送到电脑')
 check('说明无票可发', modal.content, '没有可发送的发票。')
 
+console.log('\n--- 本地去重丢掉的张数也算进"跳过重复" ---')
+modal = null
+// 扫了 5 次同一张：1 张收下发出，另外 4 次在扫码阶段就被去重了
+pageConfig.showSentResult.call(that, { sent: 1, skipped: 0 }, 4)
+check('跳过重复 = 服务端没勾的 + 本地丢的', modal.content.indexOf('跳过重复 4 张') > 0, true)
+check('成功张数照实说', modal.content.indexOf('成功发送 1 张') === 0, true)
+
 console.log('\n' + (failCount === 0 ? '全部通过' : failCount + ' 项失败'))
 process.exit(failCount === 0 ? 0 : 1)
