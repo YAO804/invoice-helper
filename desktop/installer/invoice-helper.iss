@@ -4,7 +4,7 @@
 ; 直接编译本脚本：ISCC.exe invoice-helper.iss
 
 #define AppName "攒票小匣"
-#define AppVersion "0.6.0"
+#define AppVersion "0.6.1"
 #define AppExe "invoice-helper-desktop.exe"
 #define AppFolder "ZanPiaoXiaXia"
 
