@@ -168,11 +168,15 @@ async function main() {
   check('之后只报进度', toasts[1], '已收 2 张')
 
   console.log('\n--- 本批次重复：只收一次，不打断 ---')
+  let started = Date.now()
   r = await scan([{ result: RAW_A }, { result: RAW_A }, { result: RAW_B }])
+  const elapsed = Date.now() - started
   check('同一张只收一次', r.drafts.length, 2)
   check('重复张数计数', r.skipped, 1)
-  check('重复当场提示', toasts.indexOf('这张已经收过了') >= 0, true)
+  check('重复当场提示', toasts.indexOf('这张收过了，已跳过') >= 0, true)
   check('重复也不弹窗', modalCount, 0)
+  // 只调 duration 没用：下一次扫码会立刻盖掉 toast，必须真的停一下
+  check('重复提示停够了再继续扫，不是一闪而过', elapsed >= 1400, true)
 
   console.log('\n--- 电脑台账已有：照收，只提示 ---')
   remoteItems = [{ id: 1, number: NO_A, code: '', total: '105.00' }]

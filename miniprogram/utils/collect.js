@@ -16,6 +16,13 @@ const FS = wx.getFileSystemManager()
 /** 这些失败是"这张码不对"，提示一句继续扫下一张就行；相机权限之类才该停下来 */
 const SKIPPABLE = /无法识别|链接型|字段不足/
 
+/**
+ * 重复提示后停多久再继续扫。
+ * 太短等于没提示（下一次扫码会盖掉 toast），太长会拖慢扫码节奏；
+ * 1.5 秒大约够读完「这张收过了，已跳过」，也差不多是抬手对准下一张的时间。
+ */
+const HOLD_MS = 1500
+
 function extOf(name) {
   const s = String(name || '')
   const i = s.lastIndexOf('.')
@@ -165,16 +172,15 @@ function scanDrafts() {
         // 号码为空的票（版式文件）不参与判重，键会退化成 "|"，两张空票会互相误杀
         if (item.number && seen[key]) {
           skipped++
-          note(drafts.length, '这张已经收过了')
-          return next()
+          return note(drafts.length, '这张收过了，已跳过', true).then(next)
         }
         if (item.number) seen[key] = true
         // 台账镜像可能没同步过，查不到不代表不重复——发送前还有一次服务端查重兜底
         const inLedger = item.number ? ledger.findDuplicate(item) : null
         if (inLedger) known++
         drafts.push(item)
-        note(drafts.length, inLedger ? '已收 ' + drafts.length + ' 张 · 台账已有' : '')
-        return next()
+        return note(drafts.length, inLedger ? '已收 ' + drafts.length + ' 张 · 台账已有' : '', !!inLedger)
+          .then(next)
       }
       if (r.cancelled) return collected(true)
       if (SKIPPABLE.test(r.message || '')) {
@@ -193,13 +199,28 @@ function scanDrafts() {
 /**
  * 扫码过程中的轻反馈：不打断，只回答"这张收上了没"。
  * 第一张顺带说清怎么结束——原生扫码界面只有左上角 ×，不说用户找不到出口。
+ *
+ * urgent 是给"需要看清"的提示用的（重复票）。这类提示不能只把 duration 调长：
+ * 下一次 scanCode 会立刻打开原生扫码页，把 toast 整个盖掉，用户看到的永远是
+ * 闪一下。所以必须停一会儿再继续扫，让这句话真正留在屏幕上。
  */
-function note(count, message) {
+function note(count, message, urgent) {
   let title = message
   // toast 的 title 太长会被截断，第一张这句控制在 12 字以内
   if (!title) title = count === 1 ? '已收 1 张，点 × 结束' : '已收 ' + count + ' 张'
-  wx.showToast({ title: title, icon: 'none', duration: count === 1 ? 2000 : 1200 })
-  if (wx.vibrateShort) wx.vibrateShort({ type: 'light', fail: function () {} })
+  wx.showToast({
+    title: title,
+    icon: 'none',
+    duration: urgent ? 2500 : (count === 1 ? 2000 : 1500)
+  })
+  // 看不清文字时至少手感能分出对错：正常轻震，被跳过重震
+  if (wx.vibrateShort) wx.vibrateShort({ type: urgent ? 'heavy' : 'light', fail: function () {} })
+  return urgent ? hold(HOLD_MS) : Promise.resolve()
+}
+
+/** 等一会儿再继续扫。只给重复提示用，正常票不能停——扫码的节奏不能被拖慢 */
+function hold(ms) {
+  return new Promise(function (resolve) { setTimeout(resolve, ms) })
 }
 
 module.exports = {
