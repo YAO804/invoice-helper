@@ -417,6 +417,14 @@ th {
 tbody tr:hover { background: #f6fbff; }
 tbody tr:last-child td { border-bottom: 0; }
 /*
+ * 拖拽勾选：划过的那几行给一层浅蓝，配合 checkbox 的勾上状态，
+ * 让人一眼看出"这一片是我刚拖过的"。拖拽期间禁掉文字选择，
+ * 否则松开鼠标满屏都是蓝色选区。
+ */
+body.drag-selecting { user-select: none; }
+body.drag-selecting tbody tr { cursor: default; }
+#invoiceBody tr.drag-hit td { background: #e8f4ff; }
+/*
  * 台账表：固定布局 + 百分比列宽。
  * 9 列要在一行里装下，就不能再让内容决定宽度（以前 min-width: 1680px，
  * 屏幕不到这个宽度就出横向滚动条）。超长的值用 ellipsis 截断、hover 看 title，

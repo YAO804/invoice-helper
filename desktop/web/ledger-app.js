@@ -209,6 +209,22 @@ function toggleSelectAll(checked) {
   renderSelectionSummary(currentItems(), selectedInvoices)
 }
 
+/**
+ * 拖拽勾选只改 checkbox 的 checked，选中集合从这里从 DOM 重建。
+ * 拖拽时每划过一行调一次，行数就是当前页（最多 20），重建 Set 不值一提。
+ * 这样"拖拽"和"点单个框"共用同一份集合，不会两处各记一套。
+ */
+function syncSelectionFromDom() {
+  selectedInvoices.clear()
+  let total = 0
+  document.querySelectorAll('.invoice-check').forEach((box) => {
+    total++
+    if (box.checked) selectedInvoices.add(Number(box.dataset.id))
+  })
+  $('selectAll').checked = total > 0 && selectedInvoices.size === total
+  renderSelectionSummary(currentItems(), selectedInvoices)
+}
+
 /** 当前列表数据，汇总与全选都从这里取，避免各写一份 invoiceData.items */
 function currentItems() {
   return (invoiceData && invoiceData.items) || []
@@ -694,6 +710,9 @@ function bindLedgerEvents() {
   })
   $('filterResetBtn').addEventListener('click', resetFilters)
   $('selectAll').addEventListener('change', (event) => toggleSelectAll(event.target.checked))
+
+  // 表格行支持按住左键拖选：划过的行一起勾上，跟 Excel 的习惯一致
+  bindDragSelect({ onPaint: syncSelectionFromDom })
 
   document.addEventListener('keydown', (event) => {
     // 弹窗只认按钮关闭：Esc / 点遮罩都不关，避免误操作丢掉填了一半的内容。

@@ -48,7 +48,7 @@ global.document = {
   createElement() { return makeEl('created') },
   body: { appendChild() {} }
 }
-global.window = { refresh: null }
+global.window = { refresh: null, addEventListener() {} }
 global.alert = function () {}
 global.setInterval = function () { return 0 }
 // 原生 confirm 一旦被调用就说明退回丑弹窗了，这里让它直接记账并答「放弃」
@@ -63,6 +63,8 @@ global.fetchInvoices = async function () { return { items: [], duplicates: [] } 
 vm.runInThisContext(fs.readFileSync(path.join(WEB, 'suggest.js'), 'utf8'), { filename: 'suggest.js' })
 vm.runInThisContext(fs.readFileSync(path.join(WEB, 'modal-guard.js'), 'utf8'), { filename: 'modal-guard.js' })
 vm.runInThisContext(fs.readFileSync(path.join(WEB, 'form-validate.js'), 'utf8'), { filename: 'form-validate.js' })
+// ledger-app 的 bindLedgerEvents 会挂拖拽勾选，按 index.html 的顺序先加载它
+vm.runInThisContext(fs.readFileSync(path.join(WEB, 'drag-select.js'), 'utf8'), { filename: 'drag-select.js' })
 vm.runInThisContext(fs.readFileSync(path.join(WEB, 'ledger-app.js'), 'utf8'), { filename: 'ledger-app.js' })
 
 const run = (code) => vm.runInThisContext(code)
