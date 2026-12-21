@@ -152,7 +152,7 @@ async function batchFillsAll() {
   check('提交后关闭弹窗', elements.batchReimburserModal.hidden, true)
   check('两张都更新', updates.length, 2)
   check('整条替换带齐其余字段', updates[0].payload,
-    { number: 'N1', code: '', kind: '数电票', issue_date: '2026-08-01', total: '1.00', reimburser: '李四' })
+    { number: 'N1', code: '', kind: '数电票', issue_date: '2026-08-01', total: '1.00', buyer_name: '', buyer_tax_no: '', reimburser: '李四' })
   check('覆盖原有报销人', updates[1].payload.reimburser, '李四')
   check('输入两侧空格被裁掉', updates[0].payload.reimburser, '李四')
 }

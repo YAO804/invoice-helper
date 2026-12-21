@@ -28,6 +28,7 @@ let knownInvoiceIds = new Set()
 const EDIT_FIELDS = [
   ['number', 'editNumber'], ['code', 'editCode'], ['kind', 'editKind'],
   ['issue_date', 'editIssueDate'], ['total', 'editTotal'],
+  ['buyer_name', 'editBuyerName'], ['buyer_tax_no', 'editBuyerTaxNo'],
   ['reimburser', 'editReimburser']
 ]
 const BUYER_FIELDS = [['name', 'buyerNameInput'], ['tax_no', 'buyerTaxInput']]
@@ -105,6 +106,8 @@ function invoicePayload(item, overrides) {
     kind: item.kind || '',
     issue_date: item.issue_date || '',
     total: item.total || '',
+    buyer_name: item.buyer_name || '',
+    buyer_tax_no: item.buyer_tax_no || '',
     reimburser: item.reimburser || ''
   }
   return Object.assign(payload, overrides || {})
