@@ -1,4 +1,4 @@
-# 小程序与桌面端通信协议 v0.9
+# 小程序与桌面端通信协议 v0.10
 
 ## 基础约定
 
@@ -255,14 +255,14 @@ POST   /api/outgoing/purge          按修改时间清理
 
 台账文件：`desktop/data/invoices.csv`
 
-CSV 列（8 列）：
+CSV 列（10 列）：
 
 ```text
-发票号码,发票代码,票种,开票日期,价税合计,报销人,录入批次,录入时间
+发票号码,发票代码,票种,开票日期,价税合计,报销人,录入批次,录入时间,买方名称,买方税号
 ```
 
-读取按表头名定位列，兼容旧版 12/14 列 CSV（多余的列忽略，缺的列按空值处理）；
-缺少批次和录入时间时自动生成。
+读取按表头名定位列，兼容旧版 8/12/14 列 CSV（多余的列忽略，缺的列按空值处理）；
+缺少批次和录入时间时自动生成。买方两列用于和电脑端「抬头设置」比对，接口返回的多条记录里带 `buyer_mismatch`（`true` 表示与基准不符；没配基准或票面没有买方信息时不判不符）。
 
 ### 判重口径
 
@@ -367,11 +367,14 @@ identityKey = 发票代码 + "|" + 发票号码
   "kind": "数电票",
   "issue_date": "2026-11-18",
   "total": "66.00",
-  "reimburser": "王五"
+  "reimburser": "王五",
+  "buyer_name": "深圳市甲有限公司",
+  "buyer_tax_no": "91440300MA5TEST001"
 }
 ```
 
 - `number` 必填，首尾空格会被去掉；为空返回 400。
+- `buyer_name` / `buyer_tax_no` 可选，提交时去掉首尾空格；不传就是空串。
 - 批次固定写 `手动录入`，与扫码/导入的自动批次区分开。
 - 录入时间由电脑端生成。
 - 响应里的 `duplicate` 是写入时算好的：同「代码+号码」已存在就是 `true`，但仍然会写入，由用户在网页上删。
@@ -396,13 +399,14 @@ identityKey = 发票代码 + "|" + 发票号码
 ```text
 keyword, number, code, kind, reimburser, batch,
 date_from, date_to, amount_min, amount_max,
-only_duplicates=1, only_need_fill=1,
+only_duplicates=1, only_need_fill=1, only_buyer_mismatch=1,
 sort=created|issued|number|reimburser
 ```
 
 - `date_from` / `date_to` 比较的是**开票日期**。
 - `sort` 默认 `created`（录入时间倒序）；`reimburser` 排序时空值排最后。
 - `only_need_fill=1` 的判定是**报销人为空**。
+- `only_buyer_mismatch=1` 只筛「购买方抬头/税号与当前基准不符」的票；没配基准的票不算不符。
 
 响应：
 
@@ -447,12 +451,20 @@ sort=created|issued|number|reimburser
   "kind": "数电票",
   "issue_date": "2026-08-02",
   "total": "147.00",
-  "reimburser": "张三"
+  "reimburser": "张三",
+  "buyer_name": "深圳市甲有限公司",
+  "buyer_tax_no": "91440300MA5TEST001"
 }
 ```
 
-整条替换语义：没传的字段会被清空，客户端必须带上完整票面字段。
+整条替换语义：除下面两栏外，没传的字段会被清空，客户端必须带上完整票面字段。
 `batch` 和 `created_at` 不允许覆盖，保持原值。写入前自动备份。
+
+**购买方两栏特殊**：`buyer_name` / `buyer_tax_no` 用指针接收，用来区分两种意图——
+
+- 请求里**没带这个字段**：沿用台账里的旧值（旧版网页缓存不会把 XML 导入的买方信息抹掉）；
+- 请求里**显式带了空串 `""`**：清空该栏（用户在补录弹窗里清掉了）；
+- 带了非空值：去掉首尾空白后覆盖。
 
 响应：
 
@@ -544,6 +556,78 @@ wx.downloadFile(电脑地址 + /api/invoices/export?<同样的查询串>)
 ```json
 { "deleted": 2 }
 ```
+
+## 拍照识别接口
+
+小程序拍摄页把照片传给电脑，电脑后台排队识别；**拍一张传一张，不等结果**。每张照片走两条独立的路：
+
+- **二维码解码**（纯 Go，gozxing）：拿到发票号码、价税合计、开票日期，老票还能拿到发票代码；
+- **本地 OCR 模型**（旁路进程，RapidOCR-json / PaddleOCR-json）：补购买方抬头与税号，并在二维码失败时兜底其余字段。
+
+合并规则是「**二维码优先、OCR 补缺**」：二维码有的字段直接采用，OCR 只补二维码没有的；冲突时保留二维码值并写一条提醒。识别不出号码视为失败，不让空号码混进台账。
+
+### POST /api/ocr/invoice
+
+`multipart/form-data`，字段：
+
+| 字段 | 必填 | 说明 |
+|---|---:|---|
+| `file` | 是 | 发票照片（jpg/png） |
+| `source` | 否 | 默认 `photo` |
+| `device_id` | 否 | 小程序设备 ID |
+
+照片照旧落进 `incoming/`（同内容 `duplicate=true` 但仍会建识别任务，便于重拍同一张后再试一次）。
+
+响应（**202**，立刻返回，不等识别完成）：
+
+```json
+{ "job_id": "ocr-1765100000000-1", "name": "photo-1765100000000-p1-1.jpg", "duplicate": false }
+```
+
+- 识别队列容量 64，满了返回 `503` 与「识别队列已满，请稍后再拍」；
+- 本机没放 OCR 旁路组件时同样返回 `503` 并说明放置位置；
+- 旁路程序查找顺序：环境变量 `INVOICE_OCR_CMD` → 程序目录 `ocr/` → 当前目录（及其上级）`ocr/`。默认候选路径包括 `ocr/RapidOCR-json/RapidOCR_json.exe`、`ocr/PaddleOCR_json.exe` 等。旁路进程随电脑端退出而关闭，不留孤儿进程。
+
+### GET /api/ocr/jobs?ids=
+
+`ids` 为逗号分隔的任务 id，单次最多 50 个（超出截断）；空 `ids` 返回空数组。
+
+响应：
+
+```json
+{
+  "jobs": [
+    {
+      "id": "ocr-1765100000000-1",
+      "status": "done",
+      "fields": {
+        "number": "26932000001877489821",
+        "code": "",
+        "kind": "数电票",
+        "issue_date": "2026-08-02",
+        "total": "147.00",
+        "buyer_name": "深圳市甲有限公司",
+        "buyer_tax_no": "91440300MA5TEST001"
+      },
+      "sources": {
+        "number": "qr", "code": "ocr", "kind": "ocr",
+        "issue_date": "qr", "total": "qr",
+        "buyer_name": "ocr", "buyer_tax_no": "ocr"
+      },
+      "warnings": [],
+      "buyer_mismatch": false,
+      "error": ""
+    }
+  ]
+}
+```
+
+- `status` 四态：`queued` / `running`（继续轮询）、`done` / `failed`（终态）。
+- `sources` 标每个字段来源：`qr`、`ocr`，或空串（未识别）。
+- `warnings` 为给用户看的中文提醒，例如二维码与 OCR 冲突、号码位数可疑、文字识别失败已按二维码填入。
+- `buyer_mismatch` 由电脑端按**当前抬头基准**判好：配了哪项、票上带哪项才比哪项。
+- 任务结果只存在内存里，不落盘；电脑端重启后旧 id 查不到会返回 `status=failed` 与「识别任务不存在（电脑端可能重启过），请重试或重拍」。
+- 该接口与小票上传接口一样需要 `X-PIN`。
 
 ## 数据目录
 

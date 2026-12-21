@@ -32,19 +32,21 @@ invoice-helper/
 ├── project.config.json         # 微信开发者工具配置，appid 与 miniprogramRoot 在此
 ├── miniprogram/                # 微信小程序端（采集）
 │   ├── app.js/.json/.wxss      # 全局；onLaunch / onShow 都起一次心跳（会立刻补报一拍）
-│   ├── pages/                  # 7 个页面，每个必须有 .js/.json/.wxml（缺 .json 会白屏）
+│   ├── pages/                  # 8 个页面，每个必须有 .js/.json/.wxml（缺 .json 会白屏）
+│   ├── components/             # conn-bar（连接状态条）、dup-panel（重复票确认面板）
 │   └── utils/                  # 全部业务逻辑，页面只做数据组装与事件转发
 ├── desktop/                    # 电脑端 Go 服务 + 本地网页（台账）
 │   ├── main.go                 # 入口：启动 HTTP 服务 + mDNS 广播
-│   ├── go.mod / go.sum         # 依赖：grandcat/zeroconf（mDNS）、skip2/go-qrcode（连接二维码）
-│   ├── internal/               # api / config / discovery / files / ledger / registry
+│   ├── go.mod / go.sum         # 依赖：grandcat/zeroconf（mDNS）、skip2/go-qrcode（连接二维码）、makiuchi-d/gozxing（发票二维码解码）
+│   ├── internal/               # api / buyer / config / discovery / files / ledger / ocr / registry
 │   ├── web/                    # 纯 HTML/CSS/JS，由 embed 嵌入二进制
 │   ├── data/                   # 运行时数据，不提交 Git（保留 .gitkeep）
+│   ├── ocr/                    # 可选本地 OCR 旁路目录（RapidOCR-json / PaddleOCR-json），不提交 Git
 │   └── README.md
-├── shared/protocol.md          # 两端通信协议（当前 v0.9）
+├── shared/protocol.md          # 两端通信协议（当前 v0.10）
 ├── test/
-│   ├── miniprogram/            # 小程序 Node 回归测试（22 套 / 806 项检查）
-│   ├── desktop/                # 电脑端网页 Node 回归测试（24 套 / 617 项检查；Go 单测在 desktop/internal 各包内）
+│   ├── miniprogram/            # 小程序 Node 回归测试（27 套 / 1001 项检查）
+│   ├── desktop/                # 电脑端网页 Node 回归测试（25 套 / 640 项检查；Go 单测在 desktop/internal 各包内）
 │   └── integration/            # 两端联调预留
 ├── docs/                       # requirements / miniprogram-plan / spike
 ├── scripts/                    # 图标生成、CRC 校准等开发脚本
@@ -76,10 +78,10 @@ cd desktop && go run .
 **回归测试**（改动后必跑）：
 
 ```bash
-# 小程序 22 套，共 806 项检查
+# 小程序 27 套，共 1001 项检查
 for f in test/miniprogram/*.test.js; do node "$f" || exit 1; done
 
-# 电脑端网页 24 套，共 617 项检查
+# 电脑端网页 25 套，共 640 项检查
 for f in test/desktop/*.test.js; do node "$f" || exit 1; done
 
 # 电脑端
@@ -92,7 +94,7 @@ go vet ./...
 
 ## 4. 强制约定（务必遵守）
 
-1. **每次修改代码后必须提交 Git**：测试通过后立即 `git add` + `git commit`，写清楚改了什么；出错可回溯。不要攒着一次性提交。提交后推送 `main`。
+1. **每次修改代码后必须提交 Git**：测试通过后立即 `git add` + `git commit`，写清楚改了什么；出错可回溯。不要攒着一次性提交。提交后推送当前分支（拍照 OCR 这轮在 `feat/photo-ocr` 上开发，合入前不要动 `main`）。
 2. **代码要优美**：单文件超过约 200 行考虑拆分，单函数超过约 40 行考虑拆分。
 3. **页面只做数据组装和事件转发**，业务逻辑放 `miniprogram/utils/`；台账数据一律经 `utils/ledger.js` / `utils/lanservice.js` 走后端接口，页面不许自己发请求。
 4. **重复逻辑抽成共用函数**，不在多个文件复制粘贴；命名能看出用途；注释只写「为什么」。
@@ -104,7 +106,7 @@ go vet ./...
 10. **台账表是固定布局**（`table-layout: fixed` + `<colgroup>` 百分比列宽，共 9 列）：不要给它加 `min-width`、也不要把内含长文本的单元格改成 `white-space: normal`——前者会重新引入横向滚动条，后者会让 20 位号码折行、被看成两个号。超长内容走 `ellipsis` + `title`。**列数改动必须同时改 `colgroup`、`thead`、行渲染和 `emptyRow` 的 colspan**，`filter-panel.test.js` 会数这三处的列数。
 11. **`desktop/web/*.js` 是经典脚本，顶层全局名只能有一处定义**：统一用 `render.js` 的 `$`，别在别的脚本里再声明 `function $` / `const $`——两个脚本在浏览器里会互相冲突，后加载的整份脚本直接 SyntaxError，界面只剩「renderStatus is not defined」。`script-order.test.js` 守着这条。
 12. **时间显示一律北京时间（UTC+8）**：后端把文件、事件时间按 UTC RFC3339 存，网页渲染必须经 `desktop/web/time.js` 的 `beijingTime()` / `beijingClock()`；不要用 `toLocaleString`（跟随系统时区，机器时区不对界面就错），也不要直接贴 `item.at` / `item.uploaded_at`。台账的 `created_at` 由 `desktop/internal/ledger` 的 `nowText()` 用 `time.FixedZone("CST", 8*3600)` 生成，不依赖机器时区；控制台「今日接收」也按北京自然日统计（`files.todayRange`），不是 UTC 日期。`time-format.test.js`、`TestNowTextIsBeijing`、`TestTodayRangeIsBeijing` 守着这几处。
-13. **连接状态只有一个来源、一套说法**：所有页面用 `status` 四态（`none` / `checking` / `ok` / `fail`）+ 顶部 `<conn-bar>` 组件，不许再出现「`getBase()` 有值就是已连接」这种判断——那只是「存过地址」。收票页用台账同步当探活、传输页和导出页调 `lanservice.probe()`，**徽标必须由真实请求背书**；文案一律从 `utils/connect-hint.js` 取，页面和组件里不写死状态字。新页面要连电脑就挂 `<conn-bar>`，别自己再画一个徽标。`conn-bar.test.js` 守着「谁挂了、谁没挂、旧徽标有没有回来」。
+13. **连接状态只有一个来源、一套说法**：所有页面用 `status` 四态（`none` / `checking` / `ok` / `fail`）+ 顶部 `<conn-bar>` 组件，不许再出现「`getBase()` 有值就是已连接」这种判断——那只是「存过地址」。收票页用台账同步当探活、传输页和导出页调 `lanservice.probe()`，**徽标必须由真实请求背书**；文案一律从 `utils/connect-hint.js` 取，页面和组件里不写死状态字。新页面要连电脑就挂 `<conn-bar>`，别自己再画一个徽标（拍照识别页也挂了；设置页不挂，用它自己的状态卡）。`conn-bar.test.js` 守着「谁挂了、谁没挂、旧徽标有没有回来」。
 14. **电脑端是托盘程序，没有控制台**（2026-12-02 起）：发布版用 `-H windowsgui` 编译，`log` 一律经 `setupLogging` 同时写 `data/logs/`，**新加的错误提示必须同时写日志 + `notifyUser` 弹框**，只写日志等于用户看到"双击没反应"。
     - 托盘/注册表/浏览器/open 的实现放在 `*_windows.go`，`*_other.go` 提供空实现——这两条路径都要能 `go build`，否则 Linux 上跑测试会断。
     - `systray.Run` 必须由 main goroutine 调用（内部是 Windows 消息循环），换 goroutine 会"图标在但点不动"。
@@ -118,13 +120,14 @@ go vet ./...
 
 ## 5. 核心数据模型
 
-### 发票字段（电脑端 CSV 8 列）
+### 发票字段（电脑端 CSV 10 列）
 
 ```text
-发票号码,发票代码,票种,开票日期,价税合计,报销人,录入批次,录入时间
+发票号码,发票代码,票种,开票日期,价税合计,报销人,录入批次,录入时间,买方名称,买方税号
 ```
 
-- 读取按**表头名**定位列，所以旧版 12/14 列 CSV 仍能打开，缺的列按空值处理；写入一律 8 列（UTF-8 BOM，Excel 直接开）。
+- 读取按**表头名**定位列，所以旧版 12/14 列或没有买方两列的 CSV 仍能打开，缺的列按空值处理；写入一律 10 列（UTF-8 BOM，Excel 直接开）。
+- 买方名称/买方税号只用于和「抬头设置」（`data/buyer.json`）比对，列表/接口里多一个 `buyer_mismatch` 徽章；没配基准或票面没有买方信息时不判不符。补录弹窗可改两栏：`PUT /api/invoices/{id}` 里省略字段沿用旧值，显式空串才是清空。
 - 金额是**普通元字符串**（如 `"147.00"`）；小程序内部草稿用**整数分**，发送前才转成字符串元。
 - 每次写入（接收/导入/补录/手动录入/清理）前自动备份上一版到 `desktop/data/backup/`。
 
@@ -170,17 +173,18 @@ sort = created | issued | number | reimburser   // 默认 created（录入时间
 - **能拿到**：发票号码、价税合计、开票日期。
 - **拿不到**：销方名称、税号、税额、税率、明细、税务签名——必须从 XML/OFD 原件取。
 - **CRC 非标准**：枚举 70 组 CRC-16 变体均未命中，只保留 `crcDeclared`，**不做校验**，不得把 CRC 不匹配当异常。
-- 解析分级：L1 XML（字段最全）> L2 OFD（ZIP+XML，端侧不解压，只存档）> L3 PDF（只存不解析）> L4 二维码（草稿）。OCR 已砍。
+- 解析分级：L1 XML（字段最全）> L2 OFD（ZIP+XML，端侧不解压，只存档）> L3 PDF（只存不解析）> L4 二维码（草稿）。**拍照识别（2026-12-07）**：照片走两条独立路径——二维码解码（gozxing，拿号码/金额/日期，老票带代码）+ 本地 OCR 旁路进程（RapidOCR-json / PaddleOCR-json，补购买方抬头与税号，二维码失败时兜底其余字段）；合并规则「二维码优先、OCR 补缺」，冲突保留二维码值并给提醒，没号码判失败。旁路程序放 `desktop/ocr/` 或设 `INVOICE_OCR_CMD`；任务队列单 worker 串行、结果只在内存、电脑端重启后旧任务查询返回 failed。
 
 ---
 
 ## 6. 小程序端模块地图
 
-### 页面（`pages/`，首页为收票页，共 7 个）
+### 页面（`pages/`，首页为收票页，共 8 个）
 
 | 页面 | 职责 |
 |---|---|
-| `collect` | **首页**。顶部 `<conn-bar>` 统一显示连接状态，下面是导读卡（`statusHint` 一句话讲这一步做什么，未连接时多给一个「去连接电脑」按钮）＋三张操作卡：扫码（单张/批量）、文件导入（把票的信息记进台账，XML 填全字段、OFD/PDF 只取名）、文件归档（把原件发到电脑，跳传输页）。未连接时四个操作按钮置灰（`btn-off`）、点了弹 toast 指回顶部状态条（`requireReady`）。发送成功弹窗可「查看这批票」，批次号经 `globalData.pendingBatch` 带给台账页（只做筛选，不写进任何文案） |
+| `collect` | **首页**。顶部 `<conn-bar>` 统一显示连接状态，下面是导读卡（`statusHint` 一句话讲这一步做什么，未连接时多给一个「去连接电脑」按钮）＋四张操作卡：扫码（扫码收票）、拍照识别（进 `photo` 页）、文件导入（把票的信息记进台账，XML 填全字段、OFD/PDF 只取名）、文件归档（把原件发到电脑，跳传输页）。未连接时操作按钮置灰（`btn-off`）、点了弹 toast 指回顶部状态条（`requireReady`）。发送成功弹窗可「查看这批票」，批次号经 `globalData.pendingBatch` 带给台账页（只做筛选，不写进任何文案）。重复票清单用共用组件 `<dup-panel>` |
+| `photo` | **拍照识别**：页内 `<camera>` 连拍，拍一张压一张传一张（`/api/ocr/invoice`），后台上传并发 2、每 500ms 轮询 `/api/ocr/jobs`；核对模式**只读**，只提供「重试 / 重拍 / 移除」，错误到电脑端改；发送走 `invoicesend` 与 `<dup-panel>`。页面壳 `photo.js` 混入 `camera-side.js`（相机/拍照/重拍切换）与 `send-side.js`（发送/重复确认）；队列、轮询、展示分别在 `utils/photo.js`、`photoitem.js`、`photopoll.js`、`photoview.js` |
 | `list` | **只读台账**：顶部 `<conn-bar>` + 三层排布——① 概览卡（张数 · 合计金额 + 可点的「仅看重复 / 仅看待补录」pill + 清空条件）；② 筛选卡（搜索、条件 pill、四段排序）；③ 列表项（号码 + 金额一行，票种 · 开票日期一行，报销人标签 + 录入时间一行）。空态按 `status` 分两段：`fail` 说「连不上电脑」并给出地址，「none」说「台账在电脑上」。数据来自 `GET /api/invoices`，支持下拉刷新；「最近录入」是筛选卡里的 pill，点一下只看那天，再点取消；录入批次不出现在界面（收票页带来的批次号只用于收敛列表，显示为「刚发的那批」） |
 | `detail` | **只读详情**：7 个票面字段（无录入批次）+ 同组重复记录；可复制号码，没有编辑/删除 |
 | `export` | 导出 CSV：顶部 `<conn-bar>`（先 `probe()` 探活再拉台账，不再「存过地址就当连上」）→ 选范围（全部/仅重复/仅待补录）→ 电脑端生成 → 下载 → 微信转发 |
@@ -197,6 +201,7 @@ sort = created | issued | number | reimburser   // 默认 created（录入时间
 | 组件 | 职责 |
 |---|---|
 | `conn-bar` | 顶部**连接状态条**，四个要连电脑的页面共用（收票 / 台账 / 传输 / 导出）。四态由 `connect-hint.js` 的 `barView()` 算：`none` 琥珀「未连接电脑·扫码收票前要先连上·去连接」、`checking` 灰「正在连电脑·稍等一下」、`ok` 白底细线「已连接 · 12 张 · 3 分钟前」、`fail` 红「连不上电脑 · 地址 · 去设置」。点它跳设置页（`ok` / `checking` 时点了没用，直接 return），`ok` 时每 30 秒重算一次「几分钟前」，`detached` 里清定时器。文案全在 `utils/connect-hint.js`，组件不写死任何一个状态字。 |
+| `dup-panel` | **重复票确认面板**，收票页与拍照页共用。属性 `visible` / `items`（`[{number,total,date}]`），默认一张不勾；事件 `confirm` 带勾选的号码数组、`skip` 表示全部跳过；零勾点「发送」不静默，toast 提示去看「全部跳过」。列表与勾选状态收在组件内，页面只接事件 |
 
 > 设置页不挂状态条——它本身就是来改连接的，再挂一条只是重复；它用的是同一套四态的 `cardView()`，版面更宽：大字结论 + 地址单独一行 + 主按钮随状态换词，有地址时多一个「断开」。两种形态共用 `connect-hint.js` 的结论，不许各写各的。
 >
@@ -211,7 +216,9 @@ sort = created | issued | number | reimburser   // 默认 created（录入时间
 - `ledger.js`：电脑台账的内存镜像。拼查询串、`sync()` 拉取、卡片映射、判重索引（同键保留最早一条）、重复组。
 - `collect.js`：扫码与文件导入。**扫码只有一个入口**：连续扫到用户点左上角 × 为止，全程不弹模态框，每张 toast + 震动反馈；判重分两层——本批次扫到两次同一张直接不收，电脑台账里已有的照收但提示，发不发交给发送前的清单。`scanbatch.js` 已并入这里，不要再拆出去。
 - `zip.js` / `fsx.js`：ZIP-OFD 结构探测 / 私有目录读写（只剩 M0 验证页在用）。
-- `lanservice.js`：桌面端地址、**探活 `probe()`（GET `/api/health`，2s 超时，不带 PIN、不抛错，只回 `true`/`false`）**、心跳、查重、发送、上传、台账只读拉取、导出地址、待取文件的下载地址/删除/清理。
+- `lanservice.js`：桌面端地址、**探活 `probe()`（GET `/api/health`，2s 超时，不带 PIN、不抛错，只回 `true`/`false`）**、心跳、查重、发送、上传、台账只读拉取、导出地址、待取文件的下载地址/删除/清理、拍照识别（`uploadOCRPhoto` → `POST /api/ocr/invoice`、`fetchOCRJobs` → `GET /api/ocr/jobs?ids=`）。
+- `photo.js`：拍照识别上传队列。`createQueue({onChange, ...})` 返回 `{add, replace, retry, remove, removeMany, items, pending, stop}`；拍一张先压缩再后台上传（并发上限 2、单批 50 张、快门 500ms 防抖），不等待识别结果；每张带 `attempt` 版本号，重拍/重试/超时递增以作废旧回调；轮询与超时在 `photopoll.js`，单张状态与合并规则在 `photoitem.js`，卡面/统计/发送草稿在 `photoview.js`。
+- `dup.js`：把 `invoicesend` 查重结果转成 `<dup-panel>` 的列表项（默认不勾）。
 - `filesend.js`：原件上传（只支持微信会话文件），本地留 100 条发送历史，单文件 20MB、单次 20 个；
   发送记录与电脑端副本都只保留 **30 天**，`purgeOldHistory()` 在页面打开时顺手清超期记录。
 - `invoicesend.js`：草稿 → 电脑端、重复确认、**200 张上限提示**。
@@ -236,7 +243,8 @@ sort = created | issued | number | reimburser   // 默认 created（录入时间
 | `config` | `-addr` / `-data` / `-keep-days` 与环境变量，默认 `:8765` / `data` / `30` |
 | `discovery` | mDNS 广播 `_http._tcp.`，实例名 `invoice-helper-desktop` |
 | `files` | 文件传输数据层，双向对称：`incoming`（收）+ `outgoing`（待取）。SHA256+大小去重，单文件上限 20MB；`outgoing_save.go` 负责入库与同名改名，`purge.go` / `outgoing_clean.go` 负责按保留期、按 id/名字、清空三种删除 |
-| `ledger` | 发票台账：CSV 读写、备份、判重、搜索、导入导出、补录、按录入时间清理；`identity.go` 定义判重键 |
+| `ledger` | 发票台账：CSV 读写、备份、判重、搜索、导入导出、补录、按录入时间清理；`identity.go` 定义判重键；`update.go` 的 `UpdateOption` 区分「没带买方字段沿用旧值」与「显式空串清空」 |
+| `ocr` | 拍照识别：`qr.go` 用 gozxing 解发票二维码；`sidecar.go` 拉起本地 OCR 旁路进程（stdin/stdout JSON 协议，超时或失败杀掉重启，无控制台窗口）；`parse.go` 按行框坐标提取字段并区分购买方/销售方；`service.go` 内存任务队列（单 worker 串行、容量 64、结果不落盘）；`engine_env.go` 按 `INVOICE_OCR_CMD` → 程序目录 `ocr/` → 工作目录 `ocr/` 找组件 |
 | `registry` | 设备心跳与事件注册表；45 秒窗口判断在线 |
 
 ### 网页（`desktop/web/`，embed 嵌入）
@@ -267,7 +275,7 @@ registry.json   设备与事件记录
 
 ---
 
-## 8. 通信协议（v0.9，详见 shared/protocol.md）
+## 8. 通信协议（v0.10，详见 shared/protocol.md）
 
 - 基础：`http://电脑IPv4:8765`，局域网直连，不要求 HTTPS/合法域名。
 - **鉴权**：`/api/*` 默认要 PIN/会话，白名单仅 health、connect-qr.png、auth/challenge、auth/qr.png、auth/confirm、auth/session、auth/logout。小程序请求带 `X-PIN`（`utils/auth.js`），网页用 HttpOnly cookie `ih_session`（30 天，token 由 PIN 派生 HMAC 签名）。默认 PIN `123456`，首次写入 `data/pin.json`（0600）后以文件为准，改 PIN 后旧会话全失效。扫码登录串 `invoice-helper://login?base=...&c=...`：一次性、5 分钟有效，小程序扫一次同时连地址并授权网页。网页 header 的「退出登录」调 `POST /api/auth/logout` 清 cookie，成功后整页重载回扫码态（顺带清掉两个页面模块的轮询定时器）；`logout.test.js` 守着这条。
@@ -300,7 +308,9 @@ registry.json   设备与事件记录
 | POST | `/api/invoices/check` | 发送前查重（提交 `{number, code}`） |
 | POST | `/api/invoices` | 小程序扫码结果写入台账（单批 ≤ 200 张） |
 | POST | `/api/invoices/manual` | 网页手动录入单条（批次固定「手动录入」） |
-| PUT | `/api/invoices/{id}` | 补录单张发票字段 |
+| PUT | `/api/invoices/{id}` | 补录单张发票字段（`buyer_name` / `buyer_tax_no` 省略沿用旧值、显式空串清空） |
+| POST | `/api/ocr/invoice` | 拍照识别：上传照片进 `incoming/` 并建任务，202 返回 `{job_id, name, duplicate}` |
+| GET | `/api/ocr/jobs?ids=` | 批量查识别任务（逗号分隔、最多 50 个），状态 `queued/running/done/failed` |
 | POST | `/api/invoices/purge` | 按录入时间清理（先预览再确认） |
 | GET | `/api/invoices` | 台账列表（支持多条件筛选与 `sort`；同时是小程序台账页的唯一数据源） |
 | POST | `/api/invoices/import` | CSV 导入（默认预览，`?confirm=1` 写入） |
@@ -312,6 +322,7 @@ registry.json   设备与事件记录
 | GET/DELETE | `/api/incoming/{id}` `/api/outgoing/{name}` | 文件下载与删除 |
 
 - **单次发送上限 200 张**：小程序超限时先弹提示，用户选「只发前 200 张」或取消，不静默截断。
+- **拍照识别（`POST /api/ocr/invoice`）**：照片仍按原规则存 `incoming/`（同内容 `duplicate=true` 但仍建任务）；单张识别异步，`GET /api/ocr/jobs` 轮询；`fields` 为 `number/code/kind/issue_date/total/buyer_name/buyer_tax_no`，`sources` 标每字段来自 `qr` 还是 `ocr`，`warnings` 为中文提醒（如冲突、位数可疑、文字识别失败），`buyer_mismatch` 已在服务端按当前抬头基准判好。任务结果只在内存里，电脑端重启后旧 id 查询返回 `failed`。
 - **台账只传解析字段，不传原件**；原件走独立的传输页，两条链路互不影响。
 - **文件双向**：`incoming/` 是小程序 → 电脑，`outgoing/` 是电脑 → 小程序，目录/接口/保留期完全对称。
   网页「发送到小程序」把文件**复制**进 `outgoing/`（源文件不动）；同名同内容判重、同名不同内容另存为 `名字 (2).ext`，不覆盖。
@@ -327,18 +338,18 @@ registry.json   设备与事件记录
 
 ## 9. 测试体系
 
-- **小程序 22 套 / 796 项检查**（Node 直接跑，模拟 `wx` API 与内存 FS）：
-  `lanservice 69`（含探活：认 /api/health、不带 PIN 头、没地址不发请求）、`einvoice 60`、`list 53`、`settings 68`（失败统一弹模态框说原因和下一步、取消静默、两种二维码合并入口、状态卡主按钮随状态换词、断开要二次确认且只清本机地址、过期的探活结果不许盖掉刚连上的成功）、`transfer 41`、`draft 36`、`discover 34`（多网卡/无效 IP 过滤、找到但连不上与没找到分开提示、扫码取消标记 cancelled）、`ledger 38`（含 `latest_created_at` 取日期部分、列表时间精简格式、批次参数拼装与清空）、`collect 55`（扫码流：连扫不弹窗、第一张说清怎么结束、批次内重复只收一次、台账重复照收只提示、取消不追问、相机失败中止）、`filesend 31`、`filetake 29`、`auth 22`（PIN 存储、登录码解析、登录确认接口、改 PIN）、`connect-hint 72`（失败文案归类：原因判对、401/request:fail 不漏给用户、判断顺序不误判；状态条 `barView` 与状态卡 `cardView` 同一套结论）、`invoicesend 23`（重复票清单：全不勾、部分勾、无选择器一律不发、无重复、超限）、`zip 14`、`selection 13`、`collect-page 22`（收票页四卡结构、扫码只有一个入口且没有单次/批量之分、bindtap 与方法一一对应、冗余入口不回归、导入/归档文案区分）、`conn-bar 42`（状态条组件四件套、全局注册、四个页面挂载、详情与设置页不挂、旧徽标不许回来、导出页不再「存过地址就当连上」、设置页自己有状态卡且旧的「状态：已配置」不许回来）、`collect-status 18`（收票页状态机：没配地址说未连接、请求失败说连不上并给连接入口、同步成功才说已连接、中途断线立刻改口且张数清零）、`list-layout 23`（台账页三层结构、概览不留四等分统计条、最近录入降级为 pill、列表项不放 12 位代码、空态一键去收票）、`collect-send 21`（发送弹窗查看这批票：确认跳转、稍后不跳、无批次单按钮、本地去重张数计入跳过）、`fsx 11`。
-- **电脑端网页 23 套 / 566 项检查**（`vm.runInThisContext` + 假 DOM / 假 XHR，直接加载 `desktop/web/*.js`）：
-  `invoice-row 25`（台账行渲染：9 列、不再有批次列、录入时间拆行、标移到号码下面、转义与空列表）、`preview 25`（预览弹层：打开、关闭、不可预览格式只提示、文本转义与体积上限）、`ledger-render 23`（选中合计金额按分累加）、`events 24`（事件类型中文标签，含扫描后端 `MarkEvent` 校验无遗漏；事件时间必须是北京时间）、`reimburser-fill 49`（粘贴解析、建议池去重与按出现次数排序（常用的排前、筛选后不缩水、无筛选时按全量重建让改名后的旧值消失）、复制按钮有无、批量填报销人走页面内模态框：打开/取消/提交/留空清空、开票日期用原生日期选择器：旧格式归一成 ISO、认不出的脏值保存时原样保留不被抹掉）、`suggest 42`（自绘历史值浮层：聚焦展开、打字过滤、最多 8 条、上下键 + 回车选值、Esc 只收浮层、选完补发 change、数据刷新同步、浮层自身滚动不收起、刚填过的置顶、超过 8 条时给出「共 N 位」总数提示）、`stat-filter 21`（统计卡片与筛选面板双向同步、最近录入按日期筛并取全表口径）、`upload-progress 14`（批量上传回调下标从 0 起，一个文件只占一行）、`logout 10`（退出按钮绑定、POST logout、重载回登录态、失败提示）、`script-order 4`（按 index.html 顺序加载全部脚本，防顶层声明冲突把 render.js 整份搞挂）、`filter-panel 31`（查询参数拼装、不再发送 keyword/batch、重置与计数、colgroup/表头/行三处列数一致、表头必须跟随列内容对齐：文字列左、金额和操作右，不许改回统一居中；操作列与金额列一样补 14px 右内边距）、`time-format 22`（UTC 串统一换北京时间、带偏移按绝对时刻算、本地文本不二次 +8、系统时区改成 UTC 后结果不变）、`drag-select 15`（表格拖拽勾选：往下/往上拖、起始行已勾则整片取消、拖出再拖回区间外恢复原状、勾选框本身不触发、拖到表外保持区间、失焦收尾）。
-- **电脑端**：Go 标准测试分布在 `internal/api`、`internal/files`、`internal/ledger`、`internal/registry`、`internal/discovery` 各包内。
+- **小程序 27 套 / 1001 项检查**（Node 直接跑，模拟 `wx` API 与内存 FS）：
+  `lanservice 69`（含探活：认 /api/health、不带 PIN 头、没地址不发请求）、`einvoice 60`、`list 53`、`settings 68`（失败统一弹模态框说原因和下一步、取消静默、两种二维码合并入口、状态卡主按钮随状态换词、断开要二次确认且只清本机地址、过期的探活结果不许盖掉刚连上的成功）、`transfer 41`、`draft 45`、`discover 34`（多网卡/无效 IP 过滤、找到但连不上与没找到分开提示、扫码取消标记 cancelled）、`ledger 38`（含 `latest_created_at` 取日期部分、列表时间精简格式、批次参数拼装与清空）、`collect 56`（扫码流：连扫不弹窗、第一张说清怎么结束、批次内重复只收一次、台账重复照收只提示、取消不追问、相机失败中止）、`filesend 31`、`filetake 29`、`auth 22`（PIN 存储、登录码解析、登录确认接口、改 PIN）、`connect-hint 72`（失败文案归类：原因判对、401/request:fail 不漏给用户、判断顺序不误判；状态条 `barView` 与状态卡 `cardView` 同一套结论）、`invoicesend 23`（重复票清单：全不勾、部分勾、无选择器一律不发、无重复、超限）、`zip 14`、`selection 13`、`collect-page 23`（收票页五卡结构（含拍照识别入口）、扫码只有一个入口且没有单次/批量之分、bindtap 与方法一一对应、冗余入口不回归、导入/归档文案区分、重复票改用共用组件）、`conn-bar 44`（状态条组件四件套、全局注册、四个页面挂载、详情与设置页不挂、旧徽标不许回来、导出页不再「存过地址就当连上」、设置页自己有状态卡且旧的「状态：已配置」不许回来）、`collect-status 18`（收票页状态机：没配地址说未连接、请求失败说连不上并给连接入口、同步成功才说已连接、中途断线立刻改口且张数清零）、`list-layout 24`（台账页三层结构、概览不留四等分统计条、最近录入降级为 pill、列表项不放 12 位代码、空态一键去收票）、`collect-send 21`（发送弹窗查看这批票：确认跳转、稍后不跳、无批次单按钮、本地去重张数计入跳过）、`fsx 11`、`photo-queue 49`（拍照上传队列：压缩、并发上限 2、单批 50 张、500ms 快门防抖、15 秒超时、重拍/重试/移除时旧回调作废、本地判重同批与台账镜像）、`ocr-api 18`（OCR 上传与轮询接口：地址/文件名/带 PIN、错误优先取后端 error、非 JSON 兜底、未配置地址拒绝）、`photoview 36`（核对卡：字段行与来源标、失败/进行中文案、统计播报、发送草稿、重复面板列表）、`dup-panel 21`（共用重复票面板：默认不勾、全选切换、零勾点发送给提示、confirm/skip 事件、收票页与拍照页都挂）、`photo-page 68`（拍照页结构：页内相机、连拍、核对页只读、重拍/移除确认、相机权限引导、退出保护、发送成功只移可发送项、重复票回传）。
+- **电脑端网页 25 套 / 640 项检查**（`vm.runInThisContext` + 假 DOM / 假 XHR，直接加载 `desktop/web/*.js`）：
+  `invoice-row 30`（台账行渲染：9 列、不再有批次列、录入时间拆行、标移到号码下面、转义与空列表）、`preview 25`（预览弹层：打开、关闭、不可预览格式只提示、文本转义与体积上限）、`ledger-render 23`（选中合计金额按分累加）、`events 24`（事件类型中文标签，含扫描后端 `MarkEvent` 校验无遗漏；事件时间必须是北京时间）、`reimburser-fill 47`（粘贴解析、建议池去重与按出现次数排序（常用的排前、筛选后不缩水、无筛选时按全量重建让改名后的旧值消失）、复制按钮有无、批量填报销人走页面内模态框：打开/取消/提交/留空清空、开票日期用原生日期选择器：旧格式归一成 ISO、认不出的脏值保存时原样保留不被抹掉）、`suggest 42`（自绘历史值浮层：聚焦展开、打字过滤、最多 8 条、上下键 + 回车选值、Esc 只收浮层、选完补发 change、数据刷新同步、浮层自身滚动不收起、刚填过的置顶、超过 8 条时给出「共 N 位」总数提示）、`stat-filter 21`（统计卡片与筛选面板双向同步、最近录入按日期筛并取全表口径）、`upload-progress 14`（批量上传回调下标从 0 起，一个文件只占一行）、`logout 10`（退出按钮绑定、POST logout、重载回登录态、失败提示）、`script-order 4`（按 index.html 顺序加载全部脚本，防顶层声明冲突把 render.js 整份搞挂）、`filter-panel 37`（查询参数拼装、不再发送 keyword/batch、重置与计数、colgroup/表头/行三处列数一致、表头必须跟随列内容对齐：文字列左、金额和操作右，不许改回统一居中；操作列与金额列一样补 14px 右内边距）、`time-format 22`（UTC 串统一换北京时间、带偏移按绝对时刻算、本地文本不二次 +8、系统时区改成 UTC 后结果不变）、`drag-select 15`（表格拖拽勾选：往下/往上拖、起始行已勾则整片取消、拖出再拖回区间外恢复原状、勾选框本身不触发、拖到表外保持区间、失焦收尾）、`buyer-edit 23`（补录弹窗购买方抬头/税号两栏：打开带入、修改算脏、保存去空白、清空仍显式带空串、新增也能带、行内编辑保留、两栏无星号）。
+- **电脑端**：Go 标准测试分布在 `internal/api`、`internal/buyer`、`internal/files`、`internal/ledger`、`internal/ocr`、`internal/registry`、`internal/discovery` 各包内。`internal/ocr` 覆盖二维码解码、旁路进程协议（跳过日志行、超时自杀重启、绝对路径、ctx 取消）、字段提取（购买方/销售方区分、分行框兜底）、字段合并（二维码优先 + 冲突告警）、任务队列与 API 上传/轮询流程。
 - 起服务冒烟：启动 `go run .` 后 `curl /api/health`、`/api/connect-qr.png` 应返回 200；台账接收/补录/手动录入/清理/导出接口应返回 200。
 
 ---
 
 ## 10. 当前状态与已知限制
 
-**已完成里程碑**：M0 技术验证（真机全通过）→ M1 本地数据层 → M2 扫码 → M3 文件导入 → M5 导出 → P0（tabBar/分类/待复核）→ 批量扫码与导出优化 → 台账清理 → 仓库分层 → 电脑端最小文件服务 → 控制台 v0.2 → 电脑台账 v1 → 扫码结果发送台账 → 补录/按录入时间清理 → 地址自动发现 → 界面重排与行内补录 → 字段精简加报销人 → 原件传输页 → 判重口径统一 + 扫码连接 → 传输中心 → **电脑端成为唯一数据源（小程序去本地台账、去分类、去手动录入，导出改从电脑端下载）** → **文件双向传输（网页发送到小程序、小程序从电脑取）**。
+**已完成里程碑**：M0 技术验证（真机全通过）→ M1 本地数据层 → M2 扫码 → M3 文件导入 → M5 导出 → P0（tabBar/分类/待复核）→ 批量扫码与导出优化 → 台账清理 → 仓库分层 → 电脑端最小文件服务 → 控制台 v0.2 → 电脑台账 v1 → 扫码结果发送台账 → 补录/按录入时间清理 → 地址自动发现 → 界面重排与行内补录 → 字段精简加报销人 → 原件传输页 → 判重口径统一 + 扫码连接 → 传输中心 → **电脑端成为唯一数据源（小程序去本地台账、去分类、去手动录入，导出改从电脑端下载）** → **文件双向传输（网页发送到小程序、小程序从电脑取）** → **抬头/税号校验（配置基准、不符标出并可筛选）** → **拍照 OCR 识别（页内相机连拍 → 电脑本地 OCR，二维码优先、OCR 补缺 → 只读核对 → 发送）**。
 
 **已知限制 / 待真机验收**：
 
@@ -350,6 +361,7 @@ registry.json   设备与事件记录
 - 小程序导出依赖 `wx.downloadFile` 访问局域网 HTTP 地址，和 request 一样属于「不校验合法域名」的自用场景；真机需确认非 HTTPS 下 downloadFile 不被拦。
 - 小程序详情页数据来自台账页同步的内存镜像，直接从别处跳进来时会先补拉一次；电脑端无单条查询接口。
 - 30 天保留是**时间**口径，不是容量口径：一次传几千张仍会占满磁盘，暂无限额。
+- 拍照 OCR 依赖本机放好的旁路组件（`desktop/ocr/` 或 `INVOICE_OCR_CMD`），没放时任务会明确报「本地 OCR 组件未安装」；OCR 精度依赖拍摄质量，识别错的字段只能在电脑端补录弹窗改，小程序核对页故意不给编辑入口；任务结果只在内存，电脑端重启后旧任务会判失败，需重拍。
 - 传输页两栏删除范围不同：删「我的上传」只清小程序本地历史（电脑端已收文件不动）；删「电脑已收」才真正删电脑磁盘文件。页脚有说明，但仍需真机确认用户不会误读。
 
 **详细踩坑与决策**：见 `docs/spike.md`、`docs/miniprogram-plan.md` §5/§7/§8、`README-M0.md` §6。
