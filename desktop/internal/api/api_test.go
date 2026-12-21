@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"mime/multipart"
@@ -15,8 +16,21 @@ import (
 	"invoice-helper/desktop/internal/buyer"
 	"invoice-helper/desktop/internal/files"
 	"invoice-helper/desktop/internal/ledger"
+	"invoice-helper/desktop/internal/ocr"
 	"invoice-helper/desktop/internal/registry"
 )
+
+// stubOCREngine 是接口测试用的假 OCR 引擎：不依赖本地模型，返回预设文字行。
+type stubOCREngine struct {
+	lines []ocr.Line
+	err   error
+}
+
+func (s *stubOCREngine) Recognize(ctx context.Context, imagePath string) ([]ocr.Line, error) {
+	return s.lines, s.err
+}
+
+func (s *stubOCREngine) Close() error { return nil }
 
 // testPIN 是所有测试共用的 PIN。request() 自动带上，老测试无需关心鉴权。
 const testPIN = "123456"
@@ -36,6 +50,11 @@ func newTestHandlerRoot(t *testing.T) (http.Handler, string) {
 }
 
 func buildHandler(t *testing.T, root string) (http.Handler, *files.Store) {
+	t.Helper()
+	return buildHandlerWithOCR(t, root, &stubOCREngine{})
+}
+
+func buildHandlerWithOCR(t *testing.T, root string, engine ocr.Engine) (http.Handler, *files.Store) {
 	t.Helper()
 
 	store, err := files.New(root)
@@ -58,7 +77,9 @@ func buildHandler(t *testing.T, root string) (http.Handler, *files.Store) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return NewHandler(":8765", store, invoiceLedger, deviceRegistry, pinStore, buyerStore), store
+	ocrService := ocr.NewService(engine, buyerStore.Get)
+	t.Cleanup(ocrService.Close)
+	return NewHandler(":8765", store, invoiceLedger, deviceRegistry, pinStore, buyerStore, ocrService), store
 }
 
 func request(t *testing.T, handler http.Handler, method string, path string, body io.Reader, contentType string) *httptest.ResponseRecorder {

@@ -26,17 +26,18 @@ type app struct {
 	cfg      config.Config
 	handler  http.Handler
 	store    *files.Store
+	closeOCR func()
 	server   *http.Server
 	listener net.Listener
 	mdns     interface{ Shutdown() }
 }
 
 func newApp(cfg config.Config) (*app, error) {
-	handler, store, err := api.NewServer(cfg)
+	handler, store, closeOCR, err := api.NewServer(cfg)
 	if err != nil {
 		return nil, err
 	}
-	return &app{cfg: cfg, handler: handler, store: store}, nil
+	return &app{cfg: cfg, handler: handler, store: store, closeOCR: closeOCR}, nil
 }
 
 // start 先抢端口再起后台任务：端口被占是最常见的启动失败，
@@ -93,6 +94,10 @@ func (a *app) shutdown() {
 	defer cancel()
 	if err := a.server.Shutdown(ctx); err != nil {
 		log.Printf("关闭 HTTP 服务超时: %v", err)
+	}
+	// HTTP 停完再停 OCR：还在识别的任务先收尾，避免孤儿进程拖着模型不放
+	if a.closeOCR != nil {
+		a.closeOCR()
 	}
 }
 

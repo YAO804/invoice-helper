@@ -9,44 +9,48 @@ import (
 	"invoice-helper/desktop/internal/config"
 	"invoice-helper/desktop/internal/files"
 	"invoice-helper/desktop/internal/ledger"
+	"invoice-helper/desktop/internal/ocr"
 	"invoice-helper/desktop/internal/registry"
 )
 
 // NewServer 组装真实运行所需的服务，并把 files.Store 交回给调用方，
 // 以便 main 启动接收文件保留期清理（清理是后台任务，不该藏在构造函数里）。
-func NewServer(cfg config.Config) (http.Handler, *files.Store, error) {
+// 返回的 close 用来停掉后台识别 worker 与本地 OCR 旁路进程。
+func NewServer(cfg config.Config) (http.Handler, *files.Store, func(), error) {
 	store, err := files.New(cfg.DataDir)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 
 	invoiceLedger, err := ledger.New(cfg.DataDir)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	invoiceLedger.SetBackupPolicy(ledger.DefaultBackupPolicy(cfg.BackupKeepDays))
 
 	deviceRegistry, err := registry.New(cfg.DataDir)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 
 	pinStore, err := auth.New(cfg.DataDir, cfg.PIN)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 
 	buyerStore, err := buyer.New(cfg.DataDir)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	// 基准注入台账，列表与导出都靠它实时算「抬头不符」
 	invoiceLedger.SetBuyerProfile(buyerStore.Get())
 
-	return NewHandler(cfg.Addr, store, invoiceLedger, deviceRegistry, pinStore, buyerStore), store, nil
+	ocrService := ocr.NewService(ocr.DefaultEngine(), buyerStore.Get)
+
+	return NewHandler(cfg.Addr, store, invoiceLedger, deviceRegistry, pinStore, buyerStore, ocrService), store, ocrService.Close, nil
 }
 
-func NewHandler(addr string, store *files.Store, invoiceLedger *ledger.Store, deviceRegistry *registry.Registry, pinStore *auth.Store, buyerStore *buyer.Store) http.Handler {
+func NewHandler(addr string, store *files.Store, invoiceLedger *ledger.Store, deviceRegistry *registry.Registry, pinStore *auth.Store, buyerStore *buyer.Store, ocrService *ocr.Service) http.Handler {
 	d := &deps{
 		store:      store,
 		ledger:     invoiceLedger,
@@ -56,6 +60,7 @@ func NewHandler(addr string, store *files.Store, invoiceLedger *ledger.Store, de
 		auth:       pinStore,
 		challenges: auth.NewChallenges(),
 		buyer:      buyerStore,
+		ocr:        ocrService,
 	}
 
 	mux := http.NewServeMux()
@@ -76,6 +81,8 @@ func NewHandler(addr string, store *files.Store, invoiceLedger *ledger.Store, de
 	mux.HandleFunc("GET /api/files", d.listFiles)
 	mux.HandleFunc("GET /api/buyer", d.getBuyer)
 	mux.HandleFunc("PUT /api/buyer", d.saveBuyer)
+	mux.HandleFunc("POST /api/ocr/invoice", d.uploadOCRPhoto)
+	mux.HandleFunc("GET /api/ocr/jobs", d.listOCRJobs)
 	mux.HandleFunc("GET /api/invoices", d.listInvoices)
 	mux.HandleFunc("POST /api/invoices", d.receiveInvoices)
 	mux.HandleFunc("POST /api/invoices/manual", d.createInvoice)

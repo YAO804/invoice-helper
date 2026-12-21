@@ -7,6 +7,7 @@ import (
 	"invoice-helper/desktop/internal/buyer"
 	"invoice-helper/desktop/internal/files"
 	"invoice-helper/desktop/internal/ledger"
+	"invoice-helper/desktop/internal/ocr"
 	"invoice-helper/desktop/internal/registry"
 )
 
@@ -27,4 +28,6 @@ type deps struct {
 	challenges *auth.Challenges
 	// buyer 存「本单位抬头 + 税号」基准；没配置时列表不会给别人贴「抬头不符」标
 	buyer *buyer.Store
+	// ocr 是拍照识别任务服务：照片落盘后异步排队识别，手机轮询结果
+	ocr *ocr.Service
 }
