@@ -53,7 +53,7 @@ const appJson = JSON.parse(read('app.json'))
 check('app.json 全局注册', !!appJson.usingComponents['conn-bar'], true)
 
 const pages = ['pages/collect/collect.wxml', 'pages/list/list.wxml', 'pages/transfer/transfer.wxml',
-  'pages/export/export.wxml']
+  'pages/export/export.wxml', 'pages/photo/photo.wxml']
 pages.forEach(function (rel) {
   const wxml = read(rel)
   check(path.dirname(rel) + ' 挂了状态条', wxml.indexOf('<conn-bar') >= 0, true)
@@ -99,8 +99,8 @@ check('收票页给按钮加置灰类', collectWxml.indexOf('btn-off') >= 0, tru
 check('页面用 ready 判断', collectWxml.indexOf('{{ready ?') >= 0, true)
 check('置灰样式有定义', read('app.wxss').indexOf('.btn.btn-off') >= 0, true)
 const collectJs = read('pages/collect/collect.js')
-// 扫码/导入/归档三个入口，合并掉批量扫码后就是三处，多一处少一处都不对
-check('扫码/导入/归档都有前置拦截', (collectJs.match(/if \(!this\.requireReady\(\)\) return/g) || []).length, 3)
+// 扫码/拍照/导入/归档四个入口，合并掉批量扫码后就是四处，多一处少一处都不对
+check('扫码/拍照/导入/归档都有前置拦截', (collectJs.match(/if \(!this\.requireReady\(\)\) return/g) || []).length, 4)
 check('拦截时给出下一步', collectJs.indexOf('还没连上电脑，先点顶部状态条去连接') >= 0, true)
 
 console.log('\n' + (failCount === 0 ? '全部通过' : '失败 ' + failCount + ' 项'))

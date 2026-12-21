@@ -26,8 +26,8 @@ let m
 while ((m = bindRe.exec(wxml)) !== null) handlers.push(m[1])
 
 // 只认卡片里的主入口；重复票清单那些按钮属于面板内部，单独管
-const entries = ['onImport', 'onScan', 'onSettings', 'onTransfer']
-check('四张卡片入口齐全', entries.every(function (h) { return handlers.indexOf(h) >= 0 }), true)
+const entries = ['onImport', 'onScan', 'onPhoto', 'onSettings', 'onTransfer']
+check('五张卡片入口齐全', entries.every(function (h) { return handlers.indexOf(h) >= 0 }), true)
 
 const methods = new Set()
 const methodRe = /^\s{2}(on[A-Za-z0-9_]+)\s*\(/gm
@@ -41,21 +41,23 @@ check('不再有"每扫一张会问是否继续"的旧文案', wxml.indexOf('每
 check('说明里讲清怎么结束', wxml.indexOf('点左上角 × 结束') > 0, true)
 check('页面不再自己弹继续确认', /scanbatch|askNext/.test(js), false)
 
-console.log('\n--- 重复票交给用户逐张挑 ---')
-check('有重复票清单面板', wxml.indexOf('dupPanel') > 0, true)
-check('清单默认一张不勾', js.indexOf('checked: false') > 0, true)
+console.log('\n--- 重复票交给用户逐张挑（共用组件 dup-panel）---')
+const panelJs = fs.readFileSync(path.join(__dirname, '../../miniprogram/components/dup-panel/dup-panel.js'), 'utf8')
+check('收票页接入共用清单组件', wxml.indexOf('<dup-panel') >= 0 && wxml.indexOf('dupPanel') > 0, true)
+check('清单默认一张不勾', panelJs.indexOf('checked: false') > 0, true)
 check('不再有"仍然发送 / 跳过重复"的二选一',
   wxml.indexOf('仍然发送') === -1 && js.indexOf('confirmDuplicates') === -1, true)
 check('重复票面板有确认与全部跳过',
-  handlers.indexOf('onDupConfirm') >= 0 && handlers.indexOf('onDupSkip') >= 0, true)
+  /bindconfirm="onDupConfirm"/.test(wxml) && /bindskip="onDupSkip"/.test(wxml), true)
 check('一张没勾就点发送要给下一步提示，不能静默 return',
-  /if \(!this\.data\.dupCount\) \{[\s\S]{0,120}showToast/.test(js), true)
+  /if \(!this\.data\.count\) \{[\s\S]{0,120}showToast/.test(panelJs), true)
 
 console.log('\n--- 冗余入口已删除 ---')
 check('无查看台账入口', /onLedger|查看台账/.test(wxml + js), false)
 check('无 M0 技术验证入口', /onM0|M0 技术验证/.test(wxml + js), false)
 check('无遗留 tech 样式', /\.tech/.test(wxss), false)
-check('卡片数为连接/扫码/导入/归档四张', (wxml.match(/<view class="card">/g) || []).length, 4)
+check('卡片数为连接/扫码/拍照/导入/归档五张', (wxml.match(/<view class="card">/g) || []).length, 5)
+check('拍照识别入口在扫码下面', wxml.indexOf('>拍照识别<') > wxml.indexOf('>扫码<') && wxml.indexOf('>拍照识别<') < wxml.indexOf('>文件导入<'), true)
 
 console.log('\n--- 说人话：导入与归档分得清 ---')
 check('文件导入卡片在', wxml.indexOf('>文件导入<') >= 0, true)

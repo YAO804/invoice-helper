@@ -1,0 +1,23 @@
+<view wx:if="{{visible}}" class="dup-mask" catchtouchmove="noop">
+  <view class="dup-panel">
+    <view class="dup-title">发现重复发票</view>
+    <view class="dup-sub">这 {{list.length}} 张在电脑台账里已经有了。勾选要再次发送的，没勾的不会发。</view>
+
+    <scroll-view scroll-y class="dup-list" style="height:{{list.length > 4 ? '40vh' : 'auto'}}">
+      <view wx:for="{{list}}" wx:key="number" class="dup-item" data-index="{{index}}" bindtap="onToggle">
+        <view class="dup-box {{item.checked ? 'dup-box-on' : ''}}">{{item.checked ? '✓' : ''}}</view>
+        <view class="dup-info">
+          <view class="dup-number">{{item.number}}</view>
+          <view class="dup-meta">{{item.date}} · 价税合计 {{item.total}}</view>
+        </view>
+      </view>
+    </scroll-view>
+
+    <view class="dup-tools" bindtap="onSelectAll">{{count > 0 && count === list.length ? '全不选' : '全选'}}</view>
+
+    <view class="dup-actions">
+      <view class="dup-btn" bindtap="onSkip">全部跳过</view>
+      <view class="dup-btn dup-btn-main {{count ? '' : 'dup-btn-off'}}" bindtap="onConfirm">发送勾选的 {{count}} 张</view>
+    </view>
+  </view>
+</view>

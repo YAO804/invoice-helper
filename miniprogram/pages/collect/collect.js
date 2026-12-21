@@ -11,6 +11,7 @@ const invoicesend = require('../../utils/invoicesend')
 const ledger = require('../../utils/ledger')
 const lanservice = require('../../utils/lanservice')
 const hint = require('../../utils/connect-hint')
+const dup = require('../../utils/dup')
 
 Page({
   data: {
@@ -28,10 +29,9 @@ Page({
     sending: false,
     // 上一次发送的结果留一行在页面上：弹窗点掉之后就再没有"我到底发了几张"的痕迹
     lastSent: '',
-    // 重复票清单：勾选哪些才发
+    // 重复票清单：勾选哪些才发（清单本身是共用组件 dup-panel）
     dupPanel: false,
-    dupList: [],
-    dupCount: 0
+    dupItems: []
   },
 
   onShow() {
@@ -91,6 +91,12 @@ Page({
     })
   },
 
+  /** 拍照识别：页内相机连拍，拍一张传一张，电脑本地 OCR 识别后回来核对 */
+  onPhoto() {
+    if (!this.requireReady()) return
+    wx.navigateTo({ url: '/pages/photo/photo' })
+  },
+
   onImport() {
     if (!this.requireReady()) return
     const that = this
@@ -121,47 +127,17 @@ Page({
    */
   chooseDuplicates(matches) {
     const that = this
-    const list = Object.keys(matches).map(function (number) {
-      const item = matches[number] || {}
-      return {
-        number: number,
-        total: item.total || '',
-        date: item.issue_date || '',
-        checked: false
-      }
-    })
     // 选票期间不该挂着"正在发送"的遮罩，会挡住清单
-    this.setData({ sending: false, dupPanel: true })
-    this.applyDupList(list)
+    this.setData({ sending: false, dupPanel: true, dupItems: dup.toPanelItems(matches) })
 
     return new Promise(function (resolve) {
       that.dupResolve = resolve
     })
   },
 
-  onDupToggle(e) {
-    const index = e.currentTarget.dataset.index
-    const list = this.data.dupList.slice()
-    list[index] = Object.assign({}, list[index], { checked: !list[index].checked })
-    this.applyDupList(list)
-  },
-
-  onDupAll() {
-    const all = this.data.dupList.every(function (item) { return item.checked })
-    this.applyDupList(this.data.dupList.map(function (item) {
-      return Object.assign({}, item, { checked: !all })
-    }))
-  },
-
-  /** 勾了的号码交出去，没勾的跳过 */
-  onDupConfirm() {
-    // 按钮此时是灰的，但灰button点了没反应会让人以为卡住，得说一句下一步该干嘛
-    if (!this.data.dupCount) {
-      return wx.showToast({ title: '还没勾选，全部不发请点「全部跳过」', icon: 'none', duration: 2200 })
-    }
-    const numbers = this.data.dupList
-      .filter(function (item) { return item.checked })
-      .map(function (item) { return item.number })
+  /** 共用面板勾了的号码交出去，没勾的跳过 */
+  onDupConfirm(e) {
+    const numbers = (e && e.detail && e.detail.numbers) || []
     this.closeDuplicates(numbers, true)
   },
 
@@ -172,16 +148,8 @@ Page({
   closeDuplicates(numbers, sending) {
     const resolve = this.dupResolve
     this.dupResolve = null
-    this.applyDupList([])
-    this.setData({ dupPanel: false, sending: sending })
+    this.setData({ dupPanel: false, sending: sending, dupItems: [] })
     if (resolve) resolve(numbers)
-  },
-
-  applyDupList(list) {
-    this.setData({
-      dupList: list,
-      dupCount: list.filter(function (item) { return item.checked }).length
-    })
   },
 
   /** 统一出口：没连电脑就先提示，连上后走查重 → 发送 → 重新同步 */

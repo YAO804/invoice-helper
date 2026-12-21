@@ -1,0 +1,111 @@
+<view class="photo">
+
+  <!-- 连接状态条：同样由真实请求背书，文案全部来自 connect-hint -->
+  <conn-bar status="{{status}}" count="{{ledgerCount}}" syncedAt="{{syncedAt}}" base="{{baseText}}" />
+
+  <!-- 拍摄模式：页内相机连拍，拍一张自动传一张；切到核对时用 wx:if 释放相机 -->
+  <view wx:if="{{mode === 'shoot'}}" class="shoot">
+    <view class="topbar">
+      <view class="top-btn" bindtap="onShootBack">{{retakeId ? '取消重拍' : '‹ 返回'}}</view>
+      <view class="top-title">{{retakeId ? '重拍第 ' + retakeIndex + ' 张' : '拍照识别'}}</view>
+      <view class="top-btn top-done {{summary.total ? '' : 'top-off'}}" bindtap="onFinish">完成（{{summary.total}}）</view>
+    </view>
+
+    <view class="cam-box">
+      <camera wx:if="{{!cameraError}}" class="cam" device-position="back" flash="off" resolution="high"
+        bindinitdone="onCameraReady" binderror="onCameraError"></camera>
+      <view wx:else class="cam-fail">
+        <view class="cam-fail-t">相机用不了</view>
+        <view class="tiny muted">可能是还没允许微信使用相机。去设置里打开相机权限，或者先从相册选照片。</view>
+        <view class="btn" style="margin-top:24rpx" bindtap="onOpenSetting">去设置打开相机</view>
+        <view class="btn btn-ghost" style="margin-top:16rpx" bindtap="onAlbum">从相册选</view>
+      </view>
+    </view>
+    <view wx:if="{{retakeId}}" class="retake-tip">对准发票重新拍一张，拍完自动回到核对页</view>
+
+    <!-- 小字播报：当前拍了多少、识别到什么程度 -->
+    <view class="announce">{{summary.hint}}</view>
+
+    <!-- 已拍缩略图：点一下进核对页 -->
+    <scroll-view wx:if="{{items.length}}" scroll-x class="strip">
+      <view wx:for="{{items}}" wx:key="localId" class="thumb thumb-{{item.tone}}" data-id="{{item.localId}}" bindtap="onOpenReview">
+        <image class="thumb-img" src="{{item.path}}" mode="aspectFill" />
+        <view class="thumb-mark">{{item.mark}}</view>
+      </view>
+    </scroll-view>
+
+    <view class="shoot-bar">
+      <view class="side-btn" bindtap="onAlbum">相册</view>
+      <view class="shutter {{shutterLock ? 'shutter-off' : ''}}" bindtap="onShoot" hover-class="shutter-hover">
+        <view class="shutter-in"></view>
+      </view>
+      <view class="side-btn" bindtap="onOpenReview">核对</view>
+    </view>
+  </view>
+
+  <!-- 核对模式：只读字段卡片 + 每张只有重拍 / 移除两个动作 -->
+  <view wx:else class="review">
+    <view class="rev-head">
+      <view class="rev-btn" bindtap="onBackToShoot">‹ 继续拍</view>
+      <view class="rev-title">核对识别结果</view>
+      <view class="rev-count">{{summary.total}} 张</view>
+    </view>
+
+    <view class="card sum-card">
+      <view class="sum-line">{{summary.hint}}</view>
+      <view class="tiny muted" style="margin-top:8rpx">小程序只做核对：识别错的抬头、税号等，发送后到电脑端台账里改。这里只提供重拍和移除。</view>
+    </view>
+
+    <view wx:if="{{!items.length}}" class="empty">
+      <view>还没有拍照片</view>
+      <view class="btn" style="margin-top:28rpx" bindtap="onBackToShoot">去拍照</view>
+    </view>
+
+    <view wx:for="{{items}}" wx:key="localId" class="card item-card">
+      <view class="item-head">
+        <image class="item-thumb" src="{{item.path}}" mode="aspectFill" />
+        <view class="grow">
+          <view class="item-name ellipsis">{{item.title}}</view>
+          <view class="item-status tone-{{item.tone}}">{{item.statusText}}</view>
+          <view wx:if="{{item.tags.length}}" class="item-tags">
+            <text wx:for="{{item.tags}}" wx:for-item="tag" wx:key="text" class="badge {{tag.tone}}">{{tag.text}}</text>
+          </view>
+        </view>
+      </view>
+
+      <view wx:if="{{item.rows.length}}" class="rows">
+        <view wx:for="{{item.rows}}" wx:for-item="row" wx:key="label" class="frow">
+          <view class="frow-l">{{row.label}}</view>
+          <view class="frow-v {{row.empty ? 'muted' : ''}}">{{row.value}}</view>
+          <view class="frow-s">{{row.source}}</view>
+        </view>
+      </view>
+
+      <view wx:if="{{item.error}}" class="item-error">{{item.error}}</view>
+      <view wx:if="{{item.warnings.length}}" class="item-warns">
+        <view wx:for="{{item.warnings}}" wx:for-item="w" wx:key="*this" class="tiny warn">· {{w}}</view>
+      </view>
+
+      <view class="item-actions">
+        <view wx:if="{{item.canRetry}}" class="act" data-id="{{item.localId}}" bindtap="onRetry">重试</view>
+        <view class="act" data-id="{{item.localId}}" bindtap="onRetake">重拍</view>
+        <view class="act act-danger" data-id="{{item.localId}}" bindtap="onRemove">移除</view>
+      </view>
+    </view>
+
+    <view class="send-space"></view>
+    <view class="send-bar">
+      <view class="btn btn-block {{sendCount && !sending ? '' : 'btn-off'}}" bindtap="onSend">{{sending ? '正在发送…' : '发送 ' + sendCount + ' 张到台账'}}</view>
+    </view>
+  </view>
+
+  <!-- 发送遮罩：明确在发，避免连点 -->
+  <view wx:if="{{sending}}" class="send-mask" catchtouchmove="noop">
+    <view class="send-box">
+      <view class="send-spin"></view>
+      <view class="send-tip">正在发送到电脑…</view>
+    </view>
+  </view>
+
+  <dup-panel visible="{{dupPanel}}" items="{{dupItems}}" bindconfirm="onDupConfirm" bindskip="onDupSkip" />
+</view>

@@ -17,6 +17,12 @@
   </view>
 
   <view class="card">
+    <view class="card-t" style="margin-bottom:14rpx">拍照识别</view>
+    <view class="btn btn-block {{ready ? '' : 'btn-off'}}" bindtap="onPhoto" hover-class="{{ready ? 'btn-hover' : 'none'}}">拍发票照片，自动识别</view>
+    <view class="tiny muted" style="margin-top:14rpx">拍一张传一张，电脑用本地模型识别抬头、税号；二维码还能带出号码、金额、日期。拍完点「完成」逐张核对，识别错的到电脑端改。</view>
+  </view>
+
+  <view class="card">
     <view class="card-t" style="margin-bottom:14rpx">文件导入</view>
     <view class="btn btn-ghost btn-block {{ready ? '' : 'btn-off'}}" bindtap="onImport" hover-class="{{ready ? 'btn-hover' : 'none'}}">批量导入文件（最多 20 个）</view>
     <view class="tiny muted" style="margin-top:14rpx">从微信会话里选发票文件，把票的信息记进台账。XML 能自动填全号码、金额、日期、票种；OFD / PDF 只取到文件名，字段要到电脑端补。文件需先以「文件」消息发到文件传输助手，发成图片会被改名。</view>
@@ -39,29 +45,7 @@
     </view>
   </view>
 
-  <!-- 重复票清单：把「发不发」摆到用户面前逐张勾，不替他决定 -->
-  <view wx:if="{{dupPanel}}" class="dup-mask" catchtouchmove="noop">
-    <view class="dup-panel">
-      <view class="dup-title">发现重复发票</view>
-      <view class="dup-sub">这 {{dupList.length}} 张在电脑台账里已经有了。勾选要再次发送的，没勾的不会发。</view>
-
-      <scroll-view scroll-y class="dup-list" style="height:{{dupList.length > 4 ? '40vh' : 'auto'}}">
-        <view wx:for="{{dupList}}" wx:key="number" class="dup-item" data-index="{{index}}" bindtap="onDupToggle">
-          <view class="dup-box {{item.checked ? 'dup-box-on' : ''}}">{{item.checked ? '✓' : ''}}</view>
-          <view class="dup-info">
-            <view class="dup-number">{{item.number}}</view>
-            <view class="dup-meta">{{item.date}} · 价税合计 {{item.total}}</view>
-          </view>
-        </view>
-      </scroll-view>
-
-      <view class="dup-tools" bindtap="onDupAll">{{dupCount > 0 && dupCount === dupList.length ? '全不选' : '全选'}}</view>
-
-      <view class="dup-actions">
-        <view class="dup-btn" bindtap="onDupSkip">全部跳过</view>
-        <view class="dup-btn dup-btn-main {{dupCount ? '' : 'dup-btn-off'}}" bindtap="onDupConfirm">发送勾选的 {{dupCount}} 张</view>
-      </view>
-    </view>
-  </view>
+  <!-- 重复票清单是共用组件，收票页与拍照核对页共用一套勾选逻辑 -->
+  <dup-panel visible="{{dupPanel}}" items="{{dupItems}}" bindconfirm="onDupConfirm" bindskip="onDupSkip" />
 
 </view>

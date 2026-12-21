@@ -1,6 +1,7 @@
 {
   "pages": [
     "pages/collect/collect",
+    "pages/photo/photo",
     "pages/list/list",
     "pages/transfer/transfer",
     "pages/settings/settings",
@@ -29,7 +30,8 @@
   },
   "style": "v2",
   "usingComponents": {
-    "conn-bar": "/components/conn-bar/conn-bar"
+    "conn-bar": "/components/conn-bar/conn-bar",
+    "dup-panel": "/components/dup-panel/dup-panel"
   },
   "sitemapLocation": "sitemap.json"
 }

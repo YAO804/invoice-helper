@@ -234,6 +234,51 @@ function uploadFile(filePath, name, source) {
   })
 }
 
+/**
+ * 上传一张发票照片并立刻创建识别任务。
+ * 与 uploadFile 的区别：接口是 /api/ocr/invoice，返回 202 和 job_id，不等识别完成。
+ */
+function uploadOCRPhoto(filePath, name) {
+  const base = getBase()
+  if (!base) return Promise.reject(new Error('未配置桌面端地址'))
+
+  return new Promise(function (resolve, reject) {
+    wx.uploadFile({
+      url: base + '/api/ocr/invoice',
+      filePath: filePath,
+      name: 'file',
+      fileName: name || 'invoice.jpg',
+      header: { 'X-PIN': auth.getPIN() },
+      formData: {
+        device_id: deviceId(),
+        source: 'photo'
+      },
+      success: function (res) {
+        let data = res.data
+        if (typeof data === 'string') {
+          try {
+            data = JSON.parse(data)
+          } catch (e) {
+            if (res.statusCode >= 200 && res.statusCode < 300) return reject(new Error('返回格式错误'))
+            return reject(new Error('HTTP ' + res.statusCode))
+          }
+        }
+        if (res.statusCode >= 200 && res.statusCode < 300) return resolve(data || {})
+        reject(new Error((data && data.error) || ('HTTP ' + res.statusCode)))
+      },
+      fail: function (err) {
+        reject(new Error((err && err.errMsg) || '上传失败'))
+      }
+    })
+  })
+}
+
+/** 批量查询识别任务状态；ids 是 job_id 数组，电脑端一次最多处理 50 个 */
+function fetchOCRJobs(ids) {
+  const list = (ids || []).filter(function (id) { return !!id }).join(',')
+  return getJSON('/api/ocr/jobs?ids=' + encodeURIComponent(list))
+}
+
 function shouldAutoConnect() {
   if (getBase()) return false
   let last = 0
@@ -303,6 +348,8 @@ module.exports = {
   deleteIncoming: deleteIncoming,
   purgeIncoming: purgeIncoming,
   uploadFile: uploadFile,
+  uploadOCRPhoto: uploadOCRPhoto,
+  fetchOCRJobs: fetchOCRJobs,
   shouldAutoConnect: shouldAutoConnect,
   autoConnect: autoConnect,
   startAutoHeartbeat: startAutoHeartbeat,
