@@ -60,6 +60,9 @@ func invoiceFromRow(row []string, index map[string]int) Invoice {
 		Reimburser: cell(row, index, "报销人"),
 		Batch:      cell(row, index, "录入批次"),
 		CreatedAt:  cell(row, index, "录入时间"),
+		// 老台账里这两列是可选的：没有就是空，不参与比对
+		BuyerName:  cell(row, index, "买方名称"),
+		BuyerTaxNo: cell(row, index, "买方税号"),
 	}
 }
 
@@ -96,5 +99,6 @@ func invoiceRow(invoice Invoice) []string {
 	return []string{
 		invoice.Number, invoice.Code, invoice.Kind, invoice.IssueDate,
 		invoice.Total, invoice.Reimburser, invoice.Batch, invoice.CreatedAt,
+		invoice.BuyerName, invoice.BuyerTaxNo,
 	}
 }

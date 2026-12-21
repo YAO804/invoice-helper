@@ -149,7 +149,10 @@
           <h2>发票台账</h2>
           <span id="lastInvoiceRefresh" class="hint">尚未刷新</span>
         </div>
-        <button id="ledgerRefreshBtn" type="button" class="btn btn-ghost">刷新数据</button>
+        <div class="page-head-actions">
+          <button id="buyerSettingBtn" type="button" class="btn btn-ghost" title="设置本单位抬头与税号，用于校验发票购买方信息">抬头设置</button>
+          <button id="ledgerRefreshBtn" type="button" class="btn btn-ghost">刷新数据</button>
+        </div>
       </div>
 
       <section class="stat-grid" aria-label="台账总览">
@@ -229,6 +232,7 @@
           <div class="filter-checks">
             <label><input id="invOnlyDuplicates" type="checkbox"> 仅看重复</label>
             <label><input id="invOnlyNeedFill" type="checkbox"> 仅看待补录</label>
+            <label><input id="invOnlyBuyerMismatch" type="checkbox"> 仅看抬头不符</label>
             <button id="filterResetBtn" type="button" class="btn btn-ghost btn-sm">重置筛选</button>
           </div>
         </div>
@@ -381,6 +385,26 @@
       <div class="row modal-actions">
         <button id="confirmBatchReimburserBtn" type="button" class="btn">保存</button>
         <button id="cancelBatchReimburserBtn" type="button" class="btn btn-ghost">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 抬头设置：填了哪项就比哪项，两项都空 = 关闭校验 -->
+  <div id="buyerModal" class="modal" hidden>
+    <div class="modal-panel compact">
+      <div class="drawer-head">
+        <h2>抬头设置</h2>
+        <button id="closeBuyerBtn" type="button" class="btn btn-ghost">关闭</button>
+      </div>
+      <div class="modal-body one-col">
+        <p class="hint">填好本单位抬头和税号后，台账里购买方信息对不上的发票会标出「抬头不符」。
+          两项都留空表示关闭校验；填了哪项就只比哪项。扫码收的票没有买方信息，不参与比对。</p>
+        <label>单位抬头 <input id="buyerNameInput" type="text" placeholder="如：深圳市某某有限公司"></label>
+        <label>纳税人识别号 <input id="buyerTaxInput" type="text" placeholder="统一社会信用代码 / 纳税人识别号"></label>
+      </div>
+      <div class="row modal-actions">
+        <button id="saveBuyerBtn" type="button" class="btn">保存</button>
+        <button id="cancelBuyerBtn" type="button" class="btn btn-ghost">取消</button>
       </div>
     </div>
   </div>

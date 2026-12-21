@@ -56,6 +56,18 @@ function createInvoice(data) {
   })
 }
 
+function fetchBuyerProfile() {
+  return requestJSON('/api/buyer')
+}
+
+function saveBuyerProfile(profile) {
+  return requestJSON('/api/buyer', {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(profile)
+  })
+}
+
 function purgeInvoices(from, to, confirm) {
   return requestJSON('/api/invoices/purge', {
     method: 'POST',

@@ -72,22 +72,25 @@ check('录入时间止', p.get('created_to'), '2026-11-18')
 $('invNumber').value = 'N001'
 $('invReimburser').value = '张三'
 $('invOnlyDuplicates').checked = true
+$('invOnlyBuyerMismatch').checked = true
 p = params()
 check('发票号码照旧', p.get('number'), 'N001')
 check('报销人照旧', p.get('reimburser'), '张三')
 check('仅看重复照旧', p.get('only_duplicates'), '1')
+check('仅看抬头不符', p.get('only_buyer_mismatch'), '1')
 check('不再发送 keyword', p.has('keyword'), false)
 check('不再发送 batch', p.has('batch'), false)
 
 console.log('\n--- 筛选计数与重置 ---')
-// 发票号码 + 报销人 + 录入时间起止 + 仅看重复 = 5
-check('计数含录入时间两项与勾选', vm.runInThisContext('activeFilterCount()'), 5)
+// 发票号码 + 报销人 + 录入时间起止 + 仅看重复 + 仅看抬头不符 = 6
+check('计数含录入时间两项与勾选', vm.runInThisContext('activeFilterCount()'), 6)
 
 vm.runInThisContext('resetFilters()')
 check('重置清空录入时间起', $('invCreatedFrom').value, '')
 check('重置清空录入时间止', $('invCreatedTo').value, '')
 check('重置清空发票号码', $('invNumber').value, '')
 check('重置清空勾选', $('invOnlyDuplicates').checked, false)
+check('重置清空抬头不符勾选', $('invOnlyBuyerMismatch').checked, false)
 
 console.log('\n--- 面板结构 ---')
 const html = fs.readFileSync(path.join(WEB, 'index.html'), 'utf8')
@@ -100,6 +103,9 @@ check('有录入时间起', html.includes('id="invCreatedFrom"'), true)
 check('有录入时间止', html.includes('id="invCreatedTo"'), true)
 check('有最近录入卡片', html.includes('id="invLatestDate"'), true)
 check('卡片文案不再叫批次', html.includes('最新批次'), false)
+check('筛选面板有仅看抬头不符', html.includes('id="invOnlyBuyerMismatch"'), true)
+check('页面有抬头设置入口', html.includes('id="buyerSettingBtn"'), true)
+check('页面有抬头设置弹窗', html.includes('id="buyerModal"'), true)
 
 // 表头与行的列数必须对得上：colgroup 里 9 个 col，thead 里 9 个 th。
 // 页面里还有文件列表等别的表，必须先定位到台账这张。

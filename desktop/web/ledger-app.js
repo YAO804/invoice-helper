@@ -30,6 +30,8 @@ const EDIT_FIELDS = [
   ['issue_date', 'editIssueDate'], ['total', 'editTotal'],
   ['reimburser', 'editReimburser']
 ]
+const BUYER_FIELDS = [['name', 'buyerNameInput'], ['tax_no', 'buyerTaxInput']]
+let buyerSnapshot = null
 
 function showToast(message) {
   const box = $('toast')
@@ -178,6 +180,7 @@ function activeFilterCount() {
   let count = fields.filter((id) => ($(id).value || '').trim()).length
   if ($('invOnlyDuplicates').checked) count++
   if ($('invOnlyNeedFill').checked) count++
+  if ($('invOnlyBuyerMismatch').checked) count++
   return count
 }
 
@@ -194,6 +197,7 @@ function resetFilters() {
     .forEach((id) => { $(id).value = '' })
   $('invOnlyDuplicates').checked = false
   $('invOnlyNeedFill').checked = false
+  $('invOnlyBuyerMismatch').checked = false
   resetInvoiceView()
   syncFilterCount()
   refreshLedger()
@@ -244,6 +248,7 @@ function buildInvoiceParams() {
   })
   if ($('invOnlyDuplicates').checked) params.set('only_duplicates', '1')
   if ($('invOnlyNeedFill').checked) params.set('only_need_fill', '1')
+  if ($('invOnlyBuyerMismatch').checked) params.set('only_buyer_mismatch', '1')
   params.set('sort', $('invSort').value)
   params.set('page', String(invoicePage))
   params.set('page_size', String(INVOICE_PAGE_SIZE))
@@ -443,6 +448,48 @@ async function requestCloseBatchReimburser() {
   if (!await allowDiscard(fieldsDirty(batchSnapshot, [['reimburser', 'batchReimburserInput']]),
     '报销人还没提交，关闭后这次填写会丢失。')) return
   closeBatchReimburser()
+}
+
+/** 打开抬头设置：先拉后端当前值，保证两处显示的是同一份配置 */
+async function openBuyerSetting() {
+  let profile = { name: '', tax_no: '' }
+  try {
+    profile = await fetchBuyerProfile()
+  } catch (error) {
+    alert('读取抬头设置失败：' + error.message)
+    return
+  }
+  $('buyerNameInput').value = profile.name || ''
+  $('buyerTaxInput').value = profile.tax_no || ''
+  buyerSnapshot = captureFields(BUYER_FIELDS)
+  $('buyerModal').hidden = false
+  $('buyerNameInput').focus()
+}
+
+function closeBuyerModal() {
+  buyerSnapshot = null
+  $('buyerModal').hidden = true
+}
+
+async function requestCloseBuyerModal() {
+  if (!await allowDiscard(fieldsDirty(buyerSnapshot, BUYER_FIELDS), '抬头设置还没保存，关闭后这次改动会丢失。')) return
+  closeBuyerModal()
+}
+
+async function saveBuyerSetting() {
+  const profile = {
+    name: ($('buyerNameInput').value || '').trim(),
+    tax_no: ($('buyerTaxInput').value || '').trim()
+  }
+  try {
+    await saveBuyerProfile(profile)
+  } catch (error) {
+    alert('保存抬头设置失败：' + error.message)
+    return
+  }
+  closeBuyerModal()
+  showToast(profile.name || profile.tax_no ? '抬头设置已保存' : '已关闭抬头校验')
+  await refreshLedger()
 }
 
 /**
@@ -691,8 +738,9 @@ function bindLedgerEvents() {
     'invCreatedFrom', 'invCreatedTo', 'invAmountMin', 'invAmountMax'].forEach((id) => {
     $(id).addEventListener('input', scheduleLedgerRefresh)
   })
-  $('invOnlyDuplicates').addEventListener('change', () => { resetInvoiceView(); syncStatFilterState(); refreshLedger() })
-  $('invOnlyNeedFill').addEventListener('change', () => { resetInvoiceView(); syncStatFilterState(); refreshLedger() })
+  $('invOnlyDuplicates').addEventListener('change', () => { resetInvoiceView(); syncStatFilterState(); syncFilterCount(); refreshLedger() })
+  $('invOnlyNeedFill').addEventListener('change', () => { resetInvoiceView(); syncStatFilterState(); syncFilterCount(); refreshLedger() })
+  $('invOnlyBuyerMismatch').addEventListener('change', () => { resetInvoiceView(); syncFilterCount(); refreshLedger() })
   $('invSort').addEventListener('change', () => { resetInvoiceView(); refreshLedger() })
 
   // 分页：换页不清选中，跨页勾选要能一起批量操作
@@ -770,6 +818,11 @@ function bindLedgerEvents() {
     if (event.target.closest('#invoiceCreateBtn')) return openForm(null)
     if (event.target.closest('#saveEditBtn')) return saveEdit()
     if (event.target.closest('#closeEditBtn') || event.target.closest('#cancelEditBtn')) return requestCloseEdit()
+    if (event.target.closest('#buyerSettingBtn')) return openBuyerSetting()
+    if (event.target.closest('#saveBuyerBtn')) return saveBuyerSetting()
+    if (event.target.closest('#closeBuyerBtn') || event.target.closest('#cancelBuyerBtn')) {
+      return requestCloseBuyerModal()
+    }
     if (event.target.closest('#confirmBatchReimburserBtn')) return confirmBatchReimburser()
     if (event.target.closest('#closeBatchReimburserBtn') || event.target.closest('#cancelBatchReimburserBtn')) {
       return requestCloseBatchReimburser()
@@ -820,6 +873,11 @@ function bindLedgerEvents() {
 
   $('batchReimburserInput').addEventListener('keydown', (event) => {
     if (event.key === 'Enter') confirmBatchReimburser()
+  })
+  ;['buyerNameInput', 'buyerTaxInput'].forEach((id) => {
+    $(id).addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') saveBuyerSetting()
+    })
   })
   bindPasteParse()
 

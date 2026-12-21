@@ -109,6 +109,22 @@ const both = Object.assign({}, row, { need_fill: true })
 const bothHtml = render([both], [])
 check('两个标都在同一行', bothHtml.includes('badge dup') && bothHtml.includes('badge fill'), true)
 
+/* 9.1 抬头不符徽章：只有 buyer_mismatch 为 true 才出现，hover 能看到票上信息 */
+check('不是不符不渲染徽章', html.includes('badge buyer'), false)
+const mismatched = Object.assign({}, row, {
+  duplicate: false,
+  buyer_mismatch: true,
+  buyer_name: '别的公司',
+  buyer_tax_no: '91440300MA5TEST009'
+})
+const mismatchHtml = render([mismatched], [])
+check('抬头不符徽章出现', mismatchHtml.includes('<span class="badge buyer"'), true)
+check('徽章文字', mismatchHtml.includes('>抬头不符</span>'), true)
+check('徽章 title 带票上抬头与税号',
+  mismatchHtml.includes('title="票上 抬头：别的公司 · 税号：91440300MA5TEST009"'), true)
+check('徽章 title 里的引号被转义',
+  render([Object.assign({}, mismatched, { buyer_name: 'A"B' })], []).includes('抬头：A&quot;B'), true)
+
 /* 10. 没有 created_at 时不要渲染出空 div */
 const noTime = Object.assign({}, row, { created_at: '' })
 const noTimeHtml = render([noTime], [])

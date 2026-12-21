@@ -8,40 +8,42 @@ import (
 )
 
 type Query struct {
-	Keyword        string
-	Number         string
-	Code           string
-	Kind           string
-	Reimburser     string
-	Batch          string
-	DateFrom       string
-	DateTo         string
-	CreatedFrom    string
-	CreatedTo      string
-	AmountMin      string
-	AmountMax      string
-	OnlyDuplicates bool
-	OnlyNeedFill   bool
-	Sort           string
+	Keyword           string
+	Number            string
+	Code              string
+	Kind              string
+	Reimburser        string
+	Batch             string
+	DateFrom          string
+	DateTo            string
+	CreatedFrom       string
+	CreatedTo         string
+	AmountMin         string
+	AmountMax         string
+	OnlyDuplicates    bool
+	OnlyNeedFill      bool
+	OnlyBuyerMismatch bool
+	Sort              string
 }
 
 func QueryFromValues(values url.Values) Query {
 	return Query{
-		Keyword:        values.Get("keyword"),
-		Number:         values.Get("number"),
-		Code:           values.Get("code"),
-		Kind:           values.Get("kind"),
-		Reimburser:     values.Get("reimburser"),
-		Batch:          values.Get("batch"),
-		DateFrom:       values.Get("date_from"),
-		DateTo:         values.Get("date_to"),
-		CreatedFrom:    values.Get("created_from"),
-		CreatedTo:      values.Get("created_to"),
-		AmountMin:      values.Get("amount_min"),
-		AmountMax:      values.Get("amount_max"),
-		OnlyDuplicates: values.Get("only_duplicates") == "1" || values.Get("only_duplicates") == "true",
-		OnlyNeedFill:   values.Get("only_need_fill") == "1" || values.Get("only_need_fill") == "true",
-		Sort:           values.Get("sort"),
+		Keyword:           values.Get("keyword"),
+		Number:            values.Get("number"),
+		Code:              values.Get("code"),
+		Kind:              values.Get("kind"),
+		Reimburser:        values.Get("reimburser"),
+		Batch:             values.Get("batch"),
+		DateFrom:          values.Get("date_from"),
+		DateTo:            values.Get("date_to"),
+		CreatedFrom:       values.Get("created_from"),
+		CreatedTo:         values.Get("created_to"),
+		AmountMin:         values.Get("amount_min"),
+		AmountMax:         values.Get("amount_max"),
+		OnlyDuplicates:    values.Get("only_duplicates") == "1" || values.Get("only_duplicates") == "true",
+		OnlyNeedFill:      values.Get("only_need_fill") == "1" || values.Get("only_need_fill") == "true",
+		OnlyBuyerMismatch: values.Get("only_buyer_mismatch") == "1" || values.Get("only_buyer_mismatch") == "true",
+		Sort:              values.Get("sort"),
 	}
 }
 
@@ -60,6 +62,9 @@ func match(invoice Invoice, query Query) bool {
 		return false
 	}
 	if query.OnlyNeedFill && !invoice.NeedFill {
+		return false
+	}
+	if query.OnlyBuyerMismatch && !invoice.BuyerMismatch {
 		return false
 	}
 	if !contains(invoice.Number, query.Number) || !contains(invoice.Code, query.Code) {

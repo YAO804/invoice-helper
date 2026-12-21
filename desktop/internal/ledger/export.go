@@ -12,6 +12,7 @@ func (s *Store) Export(query Query) ([]byte, error) {
 
 	all = markDuplicates(all, duplicateGroups(all))
 	all = markNeedFill(all)
+	all = markBuyerMismatch(all, s.BuyerProfile())
 	if query.Sort != "" {
 		all = sortInvoices(all, query.Sort)
 	}
@@ -35,5 +36,5 @@ func (s *Store) ExportIDs(ids []int) ([]byte, error) {
 			result = append(result, invoice)
 		}
 	}
-	return writeCSV(result)
+	return writeCSV(markBuyerMismatch(result, s.BuyerProfile()))
 }

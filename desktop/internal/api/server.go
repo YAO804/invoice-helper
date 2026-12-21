@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"invoice-helper/desktop/internal/auth"
+	"invoice-helper/desktop/internal/buyer"
 	"invoice-helper/desktop/internal/config"
 	"invoice-helper/desktop/internal/files"
 	"invoice-helper/desktop/internal/ledger"
@@ -34,10 +35,18 @@ func NewServer(cfg config.Config) (http.Handler, *files.Store, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	return NewHandler(cfg.Addr, store, invoiceLedger, deviceRegistry, pinStore), store, nil
+
+	buyerStore, err := buyer.New(cfg.DataDir)
+	if err != nil {
+		return nil, nil, err
+	}
+	// 基准注入台账，列表与导出都靠它实时算「抬头不符」
+	invoiceLedger.SetBuyerProfile(buyerStore.Get())
+
+	return NewHandler(cfg.Addr, store, invoiceLedger, deviceRegistry, pinStore, buyerStore), store, nil
 }
 
-func NewHandler(addr string, store *files.Store, invoiceLedger *ledger.Store, deviceRegistry *registry.Registry, pinStore *auth.Store) http.Handler {
+func NewHandler(addr string, store *files.Store, invoiceLedger *ledger.Store, deviceRegistry *registry.Registry, pinStore *auth.Store, buyerStore *buyer.Store) http.Handler {
 	d := &deps{
 		store:      store,
 		ledger:     invoiceLedger,
@@ -46,6 +55,7 @@ func NewHandler(addr string, store *files.Store, invoiceLedger *ledger.Store, de
 		startedAt:  time.Now(),
 		auth:       pinStore,
 		challenges: auth.NewChallenges(),
+		buyer:      buyerStore,
 	}
 
 	mux := http.NewServeMux()
@@ -64,6 +74,8 @@ func NewHandler(addr string, store *files.Store, invoiceLedger *ledger.Store, de
 	mux.HandleFunc("POST /api/files/upload", d.uploadFile)
 	mux.HandleFunc("POST /api/files/outgoing", d.putOutgoing)
 	mux.HandleFunc("GET /api/files", d.listFiles)
+	mux.HandleFunc("GET /api/buyer", d.getBuyer)
+	mux.HandleFunc("PUT /api/buyer", d.saveBuyer)
 	mux.HandleFunc("GET /api/invoices", d.listInvoices)
 	mux.HandleFunc("POST /api/invoices", d.receiveInvoices)
 	mux.HandleFunc("POST /api/invoices/manual", d.createInvoice)

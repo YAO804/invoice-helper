@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"invoice-helper/desktop/internal/auth"
+	"invoice-helper/desktop/internal/buyer"
 	"invoice-helper/desktop/internal/files"
 	"invoice-helper/desktop/internal/ledger"
 	"invoice-helper/desktop/internal/registry"
@@ -53,7 +54,11 @@ func buildHandler(t *testing.T, root string) (http.Handler, *files.Store) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return NewHandler(":8765", store, invoiceLedger, deviceRegistry, pinStore), store
+	buyerStore, err := buyer.New(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return NewHandler(":8765", store, invoiceLedger, deviceRegistry, pinStore, buyerStore), store
 }
 
 func request(t *testing.T, handler http.Handler, method string, path string, body io.Reader, contentType string) *httptest.ResponseRecorder {

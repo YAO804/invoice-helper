@@ -139,6 +139,16 @@ function reimburserCell(item) {
   </td>`
 }
 
+/** 抬头不符徽章：hover 能看到票上实际的抬头/税号，不用点开任何弹窗 */
+function buyerBadge(item) {
+  if (!item.buyer_mismatch) return ''
+  const parts = []
+  if (item.buyer_name) parts.push('抬头：' + item.buyer_name)
+  if (item.buyer_tax_no) parts.push('税号：' + item.buyer_tax_no)
+  const hint = parts.length ? '票上 ' + parts.join(' · ') : '购买方抬头/税号与本单位设置不一致'
+  return `<span class="badge buyer" title="${esc(hint)}">抬头不符</span>`
+}
+
 function renderInvoiceTable(items, selected) {
   const body = $('invoiceBody')
   if (!items || !items.length) {
@@ -148,7 +158,8 @@ function renderInvoiceTable(items, selected) {
 
   body.innerHTML = items.map((item) => {
     const badges = (item.duplicate ? '<span class="badge dup">重复</span>' : '') +
-      (item.need_fill ? '<span class="badge fill">待补录</span>' : '')
+      (item.need_fill ? '<span class="badge fill">待补录</span>' : '') +
+      buyerBadge(item)
 
     return `
     <tr class="${item.duplicate ? 'duplicate' : ''}">

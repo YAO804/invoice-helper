@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"invoice-helper/desktop/internal/auth"
+	"invoice-helper/desktop/internal/buyer"
 	"invoice-helper/desktop/internal/files"
 	"invoice-helper/desktop/internal/ledger"
 	"invoice-helper/desktop/internal/registry"
@@ -24,4 +25,6 @@ type deps struct {
 	startedAt  time.Time
 	auth       *auth.Store
 	challenges *auth.Challenges
+	// buyer 存「本单位抬头 + 税号」基准；没配置时列表不会给别人贴「抬头不符」标
+	buyer *buyer.Store
 }

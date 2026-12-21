@@ -43,8 +43,8 @@ invoice-helper/
 │   └── README.md
 ├── shared/protocol.md          # 两端通信协议（当前 v0.9）
 ├── test/
-│   ├── miniprogram/            # 小程序 Node 回归测试（22 套 / 796 项检查）
-│   ├── desktop/                # 电脑端网页 Node 回归测试（23 套 / 566 项检查；Go 单测在 desktop/internal 各包内）
+│   ├── miniprogram/            # 小程序 Node 回归测试（22 套 / 806 项检查）
+│   ├── desktop/                # 电脑端网页 Node 回归测试（24 套 / 617 项检查；Go 单测在 desktop/internal 各包内）
 │   └── integration/            # 两端联调预留
 ├── docs/                       # requirements / miniprogram-plan / spike
 ├── scripts/                    # 图标生成、CRC 校准等开发脚本
@@ -76,10 +76,10 @@ cd desktop && go run .
 **回归测试**（改动后必跑）：
 
 ```bash
-# 小程序 22 套，共 796 项检查
+# 小程序 22 套，共 806 项检查
 for f in test/miniprogram/*.test.js; do node "$f" || exit 1; done
 
-# 电脑端网页 23 套，共 566 项检查
+# 电脑端网页 24 套，共 617 项检查
 for f in test/desktop/*.test.js; do node "$f" || exit 1; done
 
 # 电脑端

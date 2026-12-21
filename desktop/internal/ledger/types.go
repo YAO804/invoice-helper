@@ -4,7 +4,7 @@ const FileName = "invoices.csv"
 
 var Headers = []string{
 	"发票号码", "发票代码", "票种", "开票日期", "价税合计",
-	"报销人", "录入批次", "录入时间",
+	"报销人", "录入批次", "录入时间", "买方名称", "买方税号",
 }
 
 type Invoice struct {
@@ -17,8 +17,13 @@ type Invoice struct {
 	Reimburser string `json:"reimburser"`
 	Batch      string `json:"batch"`
 	CreatedAt  string `json:"created_at"`
-	NeedFill   bool   `json:"need_fill"`
-	Duplicate  bool   `json:"duplicate"`
+	// BuyerName / BuyerTaxNo 是购买方抬头与税号，只有 XML 导入的票才带得出来
+	// （数电票二维码明文里没有这两项）。为空表示「不知道」，不等于「不符」。
+	BuyerName     string `json:"buyer_name"`
+	BuyerTaxNo    string `json:"buyer_tax_no"`
+	BuyerMismatch bool   `json:"buyer_mismatch"`
+	NeedFill      bool   `json:"need_fill"`
+	Duplicate     bool   `json:"duplicate"`
 }
 
 // DuplicateGroup 按 identityKey 聚合：同号码不同代码的老票是两张不同的票，

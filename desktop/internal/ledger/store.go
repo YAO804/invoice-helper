@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -14,6 +15,9 @@ type Store struct {
 	backupDir    string
 	backupPolicy BackupPolicy
 	mu           sync.Mutex
+	// buyerProfile 存的是 buyer.Profile，由 API 层在启动和用户保存设置后注入。
+	// 用 atomic.Value 而不是 s.mu：校验是读多写少，不想跟落盘抢同一把锁。
+	buyerProfile atomic.Value
 }
 
 func New(dataDir string) (*Store, error) {

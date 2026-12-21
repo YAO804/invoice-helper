@@ -48,6 +48,7 @@ func (s *Store) ListFull(query Query) (ListResult, error) {
 
 	all = markDuplicates(all, groups)
 	all = markNeedFill(all)
+	all = markBuyerMismatch(all, s.BuyerProfile())
 	all = sortInvoices(all, query.Sort)
 	return ListResult{Items: filter(all, query), Groups: groups, Meta: meta, All: all}, nil
 }
