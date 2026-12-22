@@ -586,7 +586,7 @@ wx.downloadFile(电脑地址 + /api/invoices/export?<同样的查询串>)
 
 - 识别队列容量 64，满了返回 `503` 与「识别队列已满，请稍后再拍」；
 - 本机没放 OCR 旁路组件时同样返回 `503` 并说明放置位置；
-- 旁路程序查找顺序：环境变量 `INVOICE_OCR_CMD` → 程序目录 `ocr/` → 当前目录（及其上级）`ocr/`。默认候选路径包括 `ocr/RapidOCR-json/RapidOCR_json.exe`、`ocr/PaddleOCR_json.exe` 等。旁路进程随电脑端退出而关闭，不留孤儿进程。
+- 旁路程序查找顺序：环境变量 `INVOICE_OCR_CMD` → 程序目录 `ocr/` → 当前目录（及其上级）`ocr/`。默认候选路径包括 `ocr/RapidOCR-json/RapidOCR-json.exe`（v0.2.0 官方包名，也认 `RapidOCR_json.exe`）、`ocr/PaddleOCR_json.exe` 等。旁路进程随电脑端退出而关闭，不留孤儿进程。照片侧拍（文字行竖着）时电脑端会先旋正坐标再提取字段，客户端无需处理方向。
 
 ### GET /api/ocr/jobs?ids=
 
