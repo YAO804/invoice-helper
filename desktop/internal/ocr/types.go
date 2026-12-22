@@ -12,24 +12,28 @@ import "context"
 
 // Fields 是一张发票照片能识别出的台账字段，字段名与台账 JSON 一致。
 type Fields struct {
-	Number     string `json:"number"`
-	Code       string `json:"code"`
-	Kind       string `json:"kind"`
-	IssueDate  string `json:"issue_date"`
-	Total      string `json:"total"`
-	BuyerName  string `json:"buyer_name"`
-	BuyerTaxNo string `json:"buyer_tax_no"`
+	Number      string `json:"number"`
+	Code        string `json:"code"`
+	Kind        string `json:"kind"`
+	IssueDate   string `json:"issue_date"`
+	Total       string `json:"total"`
+	BuyerName   string `json:"buyer_name"`
+	BuyerTaxNo  string `json:"buyer_tax_no"`
+	SellerName  string `json:"seller_name"`
+	SellerTaxNo string `json:"seller_tax_no"`
 }
 
 // Sources 记录每个字段的来源：qr（二维码）、ocr（文字识别）或空（未识别）。
 type Sources struct {
-	Number     string `json:"number"`
-	Code       string `json:"code"`
-	Kind       string `json:"kind"`
-	IssueDate  string `json:"issue_date"`
-	Total      string `json:"total"`
-	BuyerName  string `json:"buyer_name"`
-	BuyerTaxNo string `json:"buyer_tax_no"`
+	Number      string `json:"number"`
+	Code        string `json:"code"`
+	Kind        string `json:"kind"`
+	IssueDate   string `json:"issue_date"`
+	Total       string `json:"total"`
+	BuyerName   string `json:"buyer_name"`
+	BuyerTaxNo  string `json:"buyer_tax_no"`
+	SellerName  string `json:"seller_name"`
+	SellerTaxNo string `json:"seller_tax_no"`
 }
 
 const (

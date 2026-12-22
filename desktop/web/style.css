@@ -299,6 +299,15 @@ code { background: var(--canvas); padding: 2px 5px; border-radius: 4px; }
   background: var(--canvas);
   border-bottom: 1px solid var(--border-muted);
 }
+.column-panel {
+  padding: 14px 16px;
+  background: var(--canvas);
+  border-bottom: 1px solid var(--border-muted);
+}
+.column-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.column-toggles { display: flex; flex-wrap: wrap; gap: 10px 18px; font-size: 13px; }
+.column-toggles label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap; }
+.column-panel .hint { margin: 10px 0 0; }
 .filter-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px; }
 .filter-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
 .filter-field input { width: 100%; min-width: 0; }
@@ -426,31 +435,35 @@ body.drag-selecting { user-select: none; }
 body.drag-selecting tbody tr { cursor: default; }
 #invoiceBody tr.drag-hit td { background: #e8f4ff; }
 /*
- * 台账表：固定布局 + 百分比列宽。
- * 9 列要在一行里装下，就不能再让内容决定宽度（以前 min-width: 1680px，
- * 屏幕不到这个宽度就出横向滚动条）。超长的值用 ellipsis 截断、hover 看 title，
- * 保证行高稳定、列不会互相挤。
- *
- * 百分比按内容重新分配过：原来的「号码 18% / 票种 7%」是反的——号码最大 20 位、
- * 小字号只要 175px 就够，票种是 9 个汉字、7% 只剩 72px 永远显示成「增值税电子…」。
- * 这版给票种 17%，把号码压到 17%、开票日期压到 9%（10 个字符够用），合计正好 100%。
+ * 台账表：固定布局 + 固定列宽（px）。
+ * 是否显示哪些列由「显示列」开关控制；表格最小宽度由 ledger-columns.js
+ * 按当前可见列实时计算，列多时横向滚动，隐藏后自然收窄、不留空列。
+ * 超长的值用 ellipsis 截断、hover 看 title，保证行高稳定、列不会互相挤。
  */
 .invoice-table { table-layout: fixed; width: 100%; }
-/* 左右内边距比通用表格小 2px：9 列各让出 4px，等于多出半个号码列 */
+.invoice-table .is-hidden { display: none; }
+/* 左右内边距比通用表格小 2px：号码/代码靠小字号就能完整显示 */
 .invoice-table th, .invoice-table td { padding: 9px 6px; overflow: hidden; text-overflow: ellipsis; }
-.invoice-table .col-check { width: 3%; }
-.invoice-table .col-number { width: 17%; }
-.invoice-table .col-code { width: 11%; }
-.invoice-table .col-kind { width: 17%; }
-.invoice-table .col-issued { width: 9%; }
-.invoice-table .col-total { width: 7%; }
-.invoice-table .col-reimburser { width: 14%; }
+/* 列宽是领航值：与 ledger-columns.js 里的 width（勾选框/操作列除外）保持一致 */
+.invoice-table .col-check { width: 34px; }
+.invoice-table .col-number { width: 160px; }
+.invoice-table .col-code { width: 110px; }
+.invoice-table .col-kind { width: 115px; }
+.invoice-table .col-issued { width: 96px; }
+.invoice-table .col-total { width: 86px; }
+.invoice-table .col-buyer-name { width: 170px; }
+.invoice-table .col-buyer-tax { width: 155px; }
+.invoice-table .col-seller-name { width: 170px; }
+.invoice-table .col-seller-tax { width: 155px; }
+.invoice-table .col-reimburser { width: 88px; }
+.invoice-table .col-created { width: 92px; }
+.invoice-table .col-actions { width: 106px; }
 /* 编号类字段（号码/代码）用小一号字：20 位号码是常态，小一号就不必截断 */
 .invoice-table .col-number, .invoice-table .col-code { font-size: 12px; }
 .invoice-table .col-number { font-variant-numeric: tabular-nums; }
-/* 录入时间拆两行（日期/时间），12% 就够；行高稳定，不会被挤成三行 */
-.invoice-table .col-created { width: 12%; }
-.invoice-table .col-actions { width: 10%; }
+/* 买卖方税号是 18 位字母数字，小一号字避免被截断 */
+.invoice-table .col-buyer-tax, .invoice-table .col-seller-tax { font-size: 12px; }
+/* 录入时间拆两行（日期/时间）；固定列宽保证行高稳定 */
 .invoice-table td.num, .invoice-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
 /* 金额右对齐后紧贴下一列，给右边多留一点，别和报销人糊在一起 */
 .invoice-table td.num, .invoice-table th.num { padding-right: 14px; }

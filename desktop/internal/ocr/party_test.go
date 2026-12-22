@@ -18,6 +18,9 @@ func TestBuyerStaysLeftWhenPartyLabelsGarbled(t *testing.T) {
 	if fields.BuyerName != "宁波上航测绘股份有限公司" || fields.BuyerTaxNo != "91330211255994457P" {
 		t.Fatalf("购买方应取左栏: %+v", fields)
 	}
+	if fields.SellerName != "成都亿佰特电子科技有限公司" || fields.SellerTaxNo != "91510100594693114G" {
+		t.Fatalf("销售方应取右栏: %+v", fields)
+	}
 	if fields.IssueDate != "2026-08-19" {
 		t.Fatalf("开票日期标签认残时也要取出日期: %+v", fields)
 	}
@@ -29,5 +32,13 @@ func TestExtractNameToleratesGarbledLabel(t *testing.T) {
 	}
 	if got := extractName(lines); got != "宁波上航测绘股份有限公司" {
 		t.Fatalf("名券标签应兜底为名称: %q", got)
+	}
+}
+
+func TestSourcesIncludeSellerFields(t *testing.T) {
+	fields := ExtractFields(fullInvoiceLines(), 1200)
+	sources := sourcesOfOCR(fields)
+	if sources.SellerName != SourceOCR || sources.SellerTaxNo != SourceOCR {
+		t.Fatalf("销售方字段来源应标 ocr: %+v", sources)
 	}
 }

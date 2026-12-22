@@ -119,8 +119,9 @@ function createdCell(value) {
   // 万一哪天改成 RFC3339，这里也不用再改
   const text = String(beijingTime(value) || '')
   const cut = text.indexOf(' ')
-  if (cut < 0) return `<td class="col-created">${esc(text)}</td>`
-  return `<td class="col-created" title="${esc(text)}">${esc(text.slice(0, cut))}` +
+  const label = text ? ` title="${esc(text)}"` : ''
+  if (cut < 0) return `<td class="col-created" data-col="created_at"${label}>${esc(text)}</td>`
+  return `<td class="col-created" data-col="created_at"${label}>${esc(text.slice(0, cut))}` +
     `<div class="muted tiny">${esc(text.slice(cut + 1))}</div></td>`
 }
 
@@ -132,7 +133,7 @@ function reimburserCell(item) {
   const copy = value
     ? `<button type="button" class="copy-cell reimburser-copy" data-copy="${esc(value)}" title="复制报销人 ${esc(value)}">${COPY_ICON}</button>`
     : ''
-  return `<td class="reimburser-cell" data-action="edit-reimburser" data-id="${item.id}"
+  return `<td class="reimburser-cell" data-col="reimburser" data-action="edit-reimburser" data-id="${item.id}"
     tabindex="0" role="button" title="点击填写报销人">
     <span class="inline-value">${label}</span>${copy}
     <svg class="inline-pencil" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M11.013 1.427a1.75 1.75 0 0 1 2.474 0l1.086 1.086a1.75 1.75 0 0 1 0 2.474l-8.61 8.61c-.21.21-.47.364-.756.445l-3.251.93a.75.75 0 0 1-.927-.928l.929-3.25c.081-.286.235-.547.445-.758l8.61-8.61Zm1.414 1.06a.25.25 0 0 0-.354 0L3.464 11.1a.25.25 0 0 0-.064.108l-.497 1.74 1.74-.497a.25.25 0 0 0 .108-.064l8.612-8.612a.25.25 0 0 0 0-.354l-1.086-1.086Z"/></svg>
@@ -149,10 +150,16 @@ function buyerBadge(item) {
   return `<span class="badge buyer" title="${esc(hint)}">抬头不符</span>`
 }
 
+function partyCell(value, className, key) {
+  const text = String(value || '')
+  const title = text ? ` title="${esc(text)}"` : ''
+  return `<td class="${className}" data-col="${key}"${title}>${esc(text)}</td>`
+}
+
 function renderInvoiceTable(items, selected) {
   const body = $('invoiceBody')
   if (!items || !items.length) {
-    body.innerHTML = emptyRow('没有匹配的发票', 9)
+    body.innerHTML = emptyRow('没有匹配的发票', 13)
     return
   }
 
@@ -164,11 +171,15 @@ function renderInvoiceTable(items, selected) {
     return `
     <tr class="${item.duplicate ? 'duplicate' : ''}">
       <td class="col-check"><input type="checkbox" class="invoice-check" data-id="${item.id}" ${selected.has(item.id) ? 'checked' : ''} aria-label="选择发票 ${esc(item.number)}"></td>
-      <td class="col-number">${copyCell(item.number)}${badges ? `<div class="cell-badges">${badges}</div>` : ''}</td>
-      <td class="col-code">${copyCell(item.code)}</td>
-      <td class="col-kind" title="${esc(item.kind)}">${esc(item.kind)}</td>
-      <td class="col-issued">${esc(item.issue_date)}</td>
-      <td class="col-total num" title="${esc(item.total)}">${esc(item.total)}</td>
+      <td class="col-number" data-col="number">${copyCell(item.number)}${badges ? `<div class="cell-badges">${badges}</div>` : ''}</td>
+      <td class="col-code" data-col="code">${copyCell(item.code)}</td>
+      <td class="col-kind" data-col="kind" title="${esc(item.kind)}">${esc(item.kind)}</td>
+      <td class="col-issued" data-col="issue_date">${esc(item.issue_date)}</td>
+      <td class="col-total num" data-col="total" title="${esc(item.total)}">${esc(item.total)}</td>
+      ${partyCell(item.buyer_name, 'col-buyer-name', 'buyer_name')}
+      ${partyCell(item.buyer_tax_no, 'col-buyer-tax', 'buyer_tax_no')}
+      ${partyCell(item.seller_name, 'col-seller-name', 'seller_name')}
+      ${partyCell(item.seller_tax_no, 'col-seller-tax', 'seller_tax_no')}
       ${reimburserCell(item)}
       ${createdCell(item.created_at)}
       <td class="col-actions">
@@ -178,6 +189,7 @@ function renderInvoiceTable(items, selected) {
     </tr>
   `
   }).join('')
+  if (typeof applyInvoiceColumnVisibility === 'function') applyInvoiceColumnVisibility()
 }
 
 function renderDuplicatePanel(groups) {

@@ -18,10 +18,10 @@
 
 ### 边界调整：从「完整票面归档」转向「报销归集」（2026-11-17）
 
-销方名称/税号、买方名称/税号、不含税金额、税额、税率 7 个字段已从数据模型删除，新增 `报销人`。
-票面只剩 8 个字段，**唯一的业务动作是给每张票填报销人**——「待补录」的判定就是报销人为空。
+不含税金额、税额、税率 3 个字段已从数据模型删除，新增 `报销人`。
+2026-12-22 起**买方名称/税号与卖方名称/税号四栏都保留并落台账**（拍照 OCR 与 XML 导入都识别购销双方，供抬头比对与回看）；票面字段共 10 个，**核心业务动作仍是给每张票填报销人**——「待补录」的判定就是报销人为空。
 
-判断要不要加回票面字段时先问：这个字段会不会影响「谁报销、报多少」。不会就别加。
+判断要不要加回票面字段时先问：这个字段拿不拿得到、会不会影响「谁报销、报多少」或后续核对。拿不到或只增加录入负担的别加。
 
 ---
 
@@ -43,7 +43,7 @@ invoice-helper/
 │   ├── data/                   # 运行时数据，不提交 Git（保留 .gitkeep）
 │   ├── ocr/                    # 打包源：RapidOCR-json 官方包解压到此，安装包会带上（不提交 Git，见 .gitignore）
 │   └── README.md
-├── shared/protocol.md          # 两端通信协议（当前 v0.10）
+├── shared/protocol.md          # 两端通信协议（当前 v0.11）
 ├── test/
 │   ├── miniprogram/            # 小程序 Node 回归测试（27 套 / 1001 项检查）
 │   ├── desktop/                # 电脑端网页 Node 回归测试（25 套 / 640 项检查；Go 单测在 desktop/internal 各包内）
@@ -103,7 +103,7 @@ go vet ./...
 7. 已知历史债：`utils/einvoice.js`（434 行）偏长，是早期快速验证产物。触碰时顺手拆，不要继续堆逻辑。
 8. **小程序不存台账**：不要重新引入本地持久化，否则又会出现两端对账问题。草稿只放内存。
 9. **改 `desktop/web/` 下任何文件都必须重新编译**：那是 `embed` 进二进制的，改完不 `go build` / 不重启进程，浏览器拿到的还是旧代码。已把静态资源统一设成 `Cache-Control: no-store`，并在控制台显示服务版本，用来区分「代码没生效」和「功能有 bug」。
-10. **台账表是固定布局**（`table-layout: fixed` + `<colgroup>` 百分比列宽，共 9 列）：不要给它加 `min-width`、也不要把内含长文本的单元格改成 `white-space: normal`——前者会重新引入横向滚动条，后者会让 20 位号码折行、被看成两个号。超长内容走 `ellipsis` + `title`。**列数改动必须同时改 `colgroup`、`thead`、行渲染和 `emptyRow` 的 colspan**，`filter-panel.test.js` 会数这三处的列数。
+10. **台账表是固定布局**（`table-layout: fixed`，11 个数据列 + 勾选/操作，每列固定 px 宽）：不要给单元格改 `white-space: normal`——会让 20 位号码折行、被看成两个号，超长内容走 `ellipsis` + `title`。**列可显示/隐藏**（2026-12-22）：`desktop/web/ledger-columns.js` 的 `INVOICE_COLUMNS` 是唯一列清单；表头 `th` 与行内 `td` 都必须带 `data-col="<key>"`，显隐靠给该节点加 `is-hidden`，表格 `minWidth` 由 JS 按可见列重算；偏好存 `localStorage['ih_invoice_columns']`（可见 key 数组），至少保留一列，隐私模式存不进去时静默退回默认全显。**列数/列顺序改动必须同步 `INVOICE_COLUMNS`、`index.html` 表头、`ledger-render.js` 的 td 与 `emptyRow` 的 colspan、`style.css` 列宽**；`filter-panel.test.js` / `invoice-row.test.js` / `ledger-columns.test.js` 会校验。
 11. **`desktop/web/*.js` 是经典脚本，顶层全局名只能有一处定义**：统一用 `render.js` 的 `$`，别在别的脚本里再声明 `function $` / `const $`——两个脚本在浏览器里会互相冲突，后加载的整份脚本直接 SyntaxError，界面只剩「renderStatus is not defined」。`script-order.test.js` 守着这条。
 12. **时间显示一律北京时间（UTC+8）**：后端把文件、事件时间按 UTC RFC3339 存，网页渲染必须经 `desktop/web/time.js` 的 `beijingTime()` / `beijingClock()`；不要用 `toLocaleString`（跟随系统时区，机器时区不对界面就错），也不要直接贴 `item.at` / `item.uploaded_at`。台账的 `created_at` 由 `desktop/internal/ledger` 的 `nowText()` 用 `time.FixedZone("CST", 8*3600)` 生成，不依赖机器时区；控制台「今日接收」也按北京自然日统计（`files.todayRange`），不是 UTC 日期。`time-format.test.js`、`TestNowTextIsBeijing`、`TestTodayRangeIsBeijing` 守着这几处。
 13. **连接状态只有一个来源、一套说法**：所有页面用 `status` 四态（`none` / `checking` / `ok` / `fail`）+ 顶部 `<conn-bar>` 组件，不许再出现「`getBase()` 有值就是已连接」这种判断——那只是「存过地址」。收票页用台账同步当探活、传输页和导出页调 `lanservice.probe()`，**徽标必须由真实请求背书**；文案一律从 `utils/connect-hint.js` 取，页面和组件里不写死状态字。新页面要连电脑就挂 `<conn-bar>`，别自己再画一个徽标（拍照识别页也挂了；设置页不挂，用它自己的状态卡）。`conn-bar.test.js` 守着「谁挂了、谁没挂、旧徽标有没有回来」。
@@ -120,14 +120,15 @@ go vet ./...
 
 ## 5. 核心数据模型
 
-### 发票字段（电脑端 CSV 10 列）
+### 发票字段（电脑端 CSV 12 列）
 
 ```text
-发票号码,发票代码,票种,开票日期,价税合计,报销人,录入批次,录入时间,买方名称,买方税号
+发票号码,发票代码,票种,开票日期,价税合计,报销人,录入批次,录入时间,买方名称,买方税号,销方名称,销方税号
 ```
 
-- 读取按**表头名**定位列，所以旧版 12/14 列或没有买方两列的 CSV 仍能打开，缺的列按空值处理；写入一律 10 列（UTF-8 BOM，Excel 直接开）。
-- 买方名称/买方税号只用于和「抬头设置」（`data/buyer.json`）比对，列表/接口里多一个 `buyer_mismatch` 徽章；没配基准或票面没有买方信息时不判不符。补录弹窗可改两栏：`PUT /api/invoices/{id}` 里省略字段沿用旧值，显式空串才是清空。
+- 读取按**表头名**定位列，所以旧版 8/10/12/14 列或没有买方/销方列的 CSV 仍能打开，缺的列按空值处理；写入一律 12 列（UTF-8 BOM，Excel 直接开）。导入模板 `desktop/web/发票导入模板.xlsx` 同步带四列表头。
+- 买方名称/买方税号用于和「抬头设置」（`data/buyer.json`）比对，列表/接口里多一个 `buyer_mismatch` 徽章；没配基准或票面没有买方信息时不判不符。销方名称/销方税号由拍照 OCR 右栏与 XML 导入识别保存，仅记录展示，不参与判重或报销判定。
+- 补录弹窗可改四栏：`PUT /api/invoices/{id}` 里省略字段沿用旧值，显式空串才是清空。
 - 金额是**普通元字符串**（如 `"147.00"`）；小程序内部草稿用**整数分**，发送前才转成字符串元。
 - 每次写入（接收/导入/补录/手动录入/清理）前自动备份上一版到 `desktop/data/backup/`。
 
@@ -243,7 +244,7 @@ sort = created | issued | number | reimburser   // 默认 created（录入时间
 | `config` | `-addr` / `-data` / `-keep-days` 与环境变量，默认 `:8765` / `data` / `30` |
 | `discovery` | mDNS 广播 `_http._tcp.`，实例名 `invoice-helper-desktop` |
 | `files` | 文件传输数据层，双向对称：`incoming`（收）+ `outgoing`（待取）。SHA256+大小去重，单文件上限 20MB；`outgoing_save.go` 负责入库与同名改名，`purge.go` / `outgoing_clean.go` 负责按保留期、按 id/名字、清空三种删除 |
-| `ledger` | 发票台账：CSV 读写、备份、判重、搜索、导入导出、补录、按录入时间清理；`identity.go` 定义判重键；`update.go` 的 `UpdateOption` 区分「没带买方字段沿用旧值」与「显式空串清空」 |
+| `ledger` | 发票台账：CSV 读写、备份、判重、搜索、导入导出、补录、按录入时间清理；`identity.go` 定义判重键；`update.go` 的 `UpdateOption` 区分「没带买方/卖方字段沿用旧值」与「显式空串清空」 |
 | `ocr` | 拍照识别：`qr.go` 用 gozxing 解发票二维码；`sidecar.go` 拉起本地 OCR 旁路进程（stdin/stdout JSON 协议，超时或失败杀掉重启，无控制台窗口）；`parse.go` 按行框坐标提取字段并区分购买方/销售方；`service.go` 内存任务队列（单 worker 串行、容量 64、结果不落盘）；`engine_env.go` 按 `INVOICE_OCR_CMD` → 程序目录 `ocr/` → 工作目录 `ocr/` 找组件 |
 | `registry` | 设备心跳与事件注册表；45 秒窗口判断在线 |
 
@@ -254,12 +255,12 @@ sort = created | issued | number | reimburser   // 默认 created（录入时间
 - `events.js`：最近事件渲染。协议里的事件类型是英文（`upload` / `put` / `delete` / `import`），界面统一映射成中文（接收 / 发送 / 删除 / 台账），原始类型只留在 `class` 和 `title` 里。**新增事件类型必须同时补中文标签**，`events.test.js` 会扫后端 `MarkEvent("...")` 校验。
 - `suggest.js`：输入框的历史值下拉浮层，替代原生 `datalist`（浏览器自绘的弹出层字号/行高/圆角跟页面完全不是一套，也限制不了条数）。浮层挂 `body`、`position: fixed` 跟着输入框定位（挂在输入框里会被弹窗或表格的 `overflow` 裁掉），最多 8 条，聚焦列全部历史值、打字才过滤，上下键 + 回车可选，Esc 只收浮层（`stopImmediatePropagation`，别让行内编辑以为要取消），选中后补发 `input`/`change` 让行内编辑直接落库。`suggest.test.js` 守着。
 - `preview.js`：文件预览弹层——PDF 用 iframe 交给浏览器内置阅读器、图片用 img、文本抓下来塞 `pre`（>512KB 拒绝预览）；可预览类型只认后端返回的 `preview` 字段。
-- `ledger-app.js` / `ledger-render.js` / `ledger-api.js` / `ledger-stats.js`：台账（搜索、排序、筛选、导入、补录、行内改报销人、清理、重复抽屉、导出、号码点击复制；勾选后显示张数与合计金额，金额按分求和避免浮点尾数）。
+- `ledger-app.js` / `ledger-render.js` / `ledger-api.js` / `ledger-stats.js` / `ledger-columns.js`：台账（搜索、排序、筛选、导入、补录、行内改报销人、清理、重复抽屉、导出、号码点击复制；勾选后显示张数与合计金额，金额按分求和避免浮点尾数）。`ledger-columns.js` 管「显示列」面板与偏好持久化（localStorage `ih_invoice_columns`）。
 - 列表勾选（2026-12-07）：**支持按住左键拖选**（`drag-select.js`）——划过的行一起勾上，起始行已勾则整片取消，跟 Excel 一个习惯。它只改 checkbox 的 `checked`，选中集合由 `syncSelectionFromDom()` 从 DOM 重建，**不许在拖拽模块里再存一份 Set**，否则跟点单个框的路径早晚对不上。勾选框、按钮、输入框上的按下不启动拖拽（那是它们自己的交互）；拖到表格外保持上一次区间；窗口失焦也要收尾，不能卡在拖拽态。
-- 补录体验（2026-11-18）：报销人有值时旁边带复制按钮（复用 `.copy-cell` 委托，点它不会进编辑）；勾选后可用「批量填报销人」一次统一（走页面内模态框 `#batchReimburserModal`，不用 `window.prompt`，输入框挂同一个历史建议列表，Enter 即提交，留空表示清空）——串行 `PUT` 且必须带齐其余字段；`reimburser` / `kind` 输入框挂自绘浮层（`suggest.js`，**不再用原生 `datalist`**——它的字号/行高/圆角由浏览器定，跟页面差一截且限制不了条数），建议来自台账历史值（`suggestionPool` 只增不减，避免筛选后丢历史）；浮层聚焦列全部、打字才过滤、上下键 + 回车可选、Esc 只收浮层，选中后补发 `change` 让行内编辑直接落库；补录弹窗粘贴扫码串或 Excel 制表符一行时，`parsePastedInvoice` 自动拆字段，认不出就放行原生粘贴。`reimburser-fill.test.js` 守着。
+- 补录体验（2026-11-18）：补录弹窗含购买方/销售方共四栏（名称、税号），打开带入、保存去空白、清空发空串；报销人有值时旁边带复制按钮（复用 `.copy-cell` 委托，点它不会进编辑）；勾选后可用「批量填报销人」一次统一（走页面内模态框 `#batchReimburserModal`，不用 `window.prompt`，输入框挂同一个历史建议列表，Enter 即提交，留空表示清空）——串行 `PUT` 且必须带齐其余字段；`reimburser` / `kind` 输入框挂自绘浮层（`suggest.js`，**不再用原生 `datalist`**——它的字号/行高/圆角由浏览器定，跟页面差一截且限制不了条数），建议来自台账历史值（`suggestionPool` 只增不减，避免筛选后丢历史）；浮层聚焦列全部、打字才过滤、上下键 + 回车可选、Esc 只收浮层，选中后补发 `change` 让行内编辑直接落库；补录弹窗粘贴扫码串或 Excel 制表符一行时，`parsePastedInvoice` 自动拆字段，认不出就放行原生粘贴。`reimburser-fill.test.js` 守着。
 - `ledger-stats.js`：顶部统计卡片兼筛选入口——点「重复组 / 待补录 / 最近录入」直接筛列表，再点一次取消，条件写回筛选面板（两处共用一份状态，卡片高亮跟 `aria-pressed` 走）。「最近录入」取后端 `latest_created_at`（全表）只显示日期，点一下把「录入时间起/止」都设成那天，再点清空；**卡片的日期必须来自后端全表口径**，取当前列表第一行的话一筛选它就跟着变。
-- 台账列宽（2026-11-18 重排）：9 列百分比为 check 3 / number 17 / code 11 / kind 17 / issued 9 / total 7 / reimburser 14 / created 12 / actions 10（合计 100）。旧版「号码 18% / 票种 7%」是反的——号码最多 20 位、12px 字 175px 就够，票种是 9 个汉字、7% 只剩 72px，永远显示成「增值税电子…」。金额列右对齐后额外留 14px 右边距、报销人列 10px 左内边距，避免「160.79 蔡文姬」糊在一起。**表头跟随本列内容**：文字列左对齐、金额右对齐（`.invoice-table th.num` 特异性更高，`thead th` 里的 left 盖不住它），**「操作」是例外，单独居中**——这列数据是两个窄按钮「补录 / 删除」，宽度远小于列宽，表头右对齐会贴在表格最右边、离按钮组还有一截。数据行不动：文字左、金额右、操作右。居中的表头必须把右内边距从 14px 收回通用的 6px，否则文字被顶得整体左偏 4px。
-- 台账列与筛选（2026-11-18 调整）：**不再有「录入批次」列**，批次号对用户没意义；筛选面板也**去掉了录入批次与全局搜索**，改加「录入时间起/止」（后端 `created_from` / `created_to`，按 `created_at` 的日期部分比较）。`filter-panel.test.js` 守着「旧条件不许回来」和「colgroup/表头/行三处列数一致」。
+- 台账列与显示偏好（2026-12-22）：13 列固定 px 宽——勾选 34 / number 160 / code 110 / kind 115 / issue_date 96 / total 86 / buyer_name 170 / buyer_tax_no 155 / seller_name 170 / seller_tax_no 155 / reimburser 88 / created_at 92 / actions 106（税号列字号 12px）。工具栏「显示列」按钮展开面板逐列勾选，立即隐藏/显示并写 `localStorage['ih_invoice_columns']`，下次打开沿用；「恢复默认」全显，至少保留一列，至少一列数据列不可全隐藏；列宽偏好不随筛选变化，表格 `minWidth` 由可见列实时计算。`ledger-columns.test.js` 守着默认全显/隐藏写入/重新加载沿用/恢复默认/至少一列/脏数据与隐私模式降级/最小宽度。**表头对齐规则不变**：文字列左、金额右，「操作」和勾选居中；金额列右对齐后额外留 14px 右边距、报销人列不加左内边距，避免「160.79 蔡文姬」糊在一起。旧版 9 列百分比排布已废弃。
+- 台账列与筛选（2026-11-18 调整）：**不再有「录入批次」列**，批次号对用户没意义；筛选面板也**去掉了录入批次与全局搜索**，改加「录入时间起/止」（后端 `created_from` / `created_to`，按 `created_at` 的日期部分比较）。`filter-panel.test.js` 守着「旧条件不许回来」和「表头 13 列 / 行 13 格 / 空列表 colspan 13 三处一致」。
 - 小程序同步同一口径（2026-11-18）：台账页「最新批次」卡片换成「最近录入 · 日期」，点一下把录入时间起止都设成那天（同桌面端逻辑）；筛选卡加两个 `picker mode="date"`（录入起/止）与「清除日期」；搜索框占位符不再提批次；详情页删掉「录入批次」行。收票页发送成功文案不再打印批次号，但「查看这批票」仍把批次号放 `globalData.pendingBatch`，台账页用 `batch=` 参数收敛列表并以「刚发的那批 ✕」chip 呈现，取消即清。`list.test.js` / `ledger.test.js` 守着。
 
 ### 数据目录（`desktop/data/`，不提交）
@@ -275,7 +276,7 @@ registry.json   设备与事件记录
 
 ---
 
-## 8. 通信协议（v0.10，详见 shared/protocol.md）
+## 8. 通信协议（v0.11，详见 shared/protocol.md）
 
 - 基础：`http://电脑IPv4:8765`，局域网直连，不要求 HTTPS/合法域名。
 - **鉴权**：`/api/*` 默认要 PIN/会话，白名单仅 health、connect-qr.png、auth/challenge、auth/qr.png、auth/confirm、auth/session、auth/logout。小程序请求带 `X-PIN`（`utils/auth.js`），网页用 HttpOnly cookie `ih_session`（30 天，token 由 PIN 派生 HMAC 签名）。默认 PIN `123456`，首次写入 `data/pin.json`（0600）后以文件为准，改 PIN 后旧会话全失效。扫码登录串 `invoice-helper://login?base=...&c=...`：一次性、5 分钟有效，小程序扫一次同时连地址并授权网页。网页 header 的「退出登录」调 `POST /api/auth/logout` 清 cookie，成功后整页重载回扫码态（顺带清掉两个页面模块的轮询定时器）；`logout.test.js` 守着这条。
@@ -339,9 +340,9 @@ registry.json   设备与事件记录
 ## 9. 测试体系
 
 - **小程序 27 套 / 1001 项检查**（Node 直接跑，模拟 `wx` API 与内存 FS）：
-  `lanservice 69`（含探活：认 /api/health、不带 PIN 头、没地址不发请求）、`einvoice 60`、`list 53`、`settings 68`（失败统一弹模态框说原因和下一步、取消静默、两种二维码合并入口、状态卡主按钮随状态换词、断开要二次确认且只清本机地址、过期的探活结果不许盖掉刚连上的成功）、`transfer 41`、`draft 45`、`discover 34`（多网卡/无效 IP 过滤、找到但连不上与没找到分开提示、扫码取消标记 cancelled）、`ledger 38`（含 `latest_created_at` 取日期部分、列表时间精简格式、批次参数拼装与清空）、`collect 56`（扫码流：连扫不弹窗、第一张说清怎么结束、批次内重复只收一次、台账重复照收只提示、取消不追问、相机失败中止）、`filesend 31`、`filetake 29`、`auth 22`（PIN 存储、登录码解析、登录确认接口、改 PIN）、`connect-hint 72`（失败文案归类：原因判对、401/request:fail 不漏给用户、判断顺序不误判；状态条 `barView` 与状态卡 `cardView` 同一套结论）、`invoicesend 23`（重复票清单：全不勾、部分勾、无选择器一律不发、无重复、超限）、`zip 14`、`selection 13`、`collect-page 23`（收票页五卡结构（含拍照识别入口）、扫码只有一个入口且没有单次/批量之分、bindtap 与方法一一对应、冗余入口不回归、导入/归档文案区分、重复票改用共用组件）、`conn-bar 44`（状态条组件四件套、全局注册、四个页面挂载、详情与设置页不挂、旧徽标不许回来、导出页不再「存过地址就当连上」、设置页自己有状态卡且旧的「状态：已配置」不许回来）、`collect-status 18`（收票页状态机：没配地址说未连接、请求失败说连不上并给连接入口、同步成功才说已连接、中途断线立刻改口且张数清零）、`list-layout 24`（台账页三层结构、概览不留四等分统计条、最近录入降级为 pill、列表项不放 12 位代码、空态一键去收票）、`collect-send 21`（发送弹窗查看这批票：确认跳转、稍后不跳、无批次单按钮、本地去重张数计入跳过）、`fsx 11`、`photo-queue 49`（拍照上传队列：压缩、并发上限 2、单批 50 张、500ms 快门防抖、15 秒超时、重拍/重试/移除时旧回调作废、本地判重同批与台账镜像）、`ocr-api 18`（OCR 上传与轮询接口：地址/文件名/带 PIN、错误优先取后端 error、非 JSON 兜底、未配置地址拒绝）、`photoview 36`（核对卡：字段行与来源标、失败/进行中文案、统计播报、发送草稿、重复面板列表）、`dup-panel 21`（共用重复票面板：默认不勾、全选切换、零勾点发送给提示、confirm/skip 事件、收票页与拍照页都挂）、`photo-page 68`（拍照页结构：页内相机、连拍、核对页只读、重拍/移除确认、相机权限引导、退出保护、发送成功只移可发送项、重复票回传）。
+  `lanservice 69`（含探活：认 /api/health、不带 PIN 头、没地址不发请求）、`einvoice 60`、`list 53`、`settings 68`（失败统一弹模态框说原因和下一步、取消静默、两种二维码合并入口、状态卡主按钮随状态换词、断开要二次确认且只清本机地址、过期的探活结果不许盖掉刚连上的成功）、`transfer 41`、`draft 54`、`discover 34`（多网卡/无效 IP 过滤、找到但连不上与没找到分开提示、扫码取消标记 cancelled）、`ledger 38`（含 `latest_created_at` 取日期部分、列表时间精简格式、批次参数拼装与清空）、`collect 56`（扫码流：连扫不弹窗、第一张说清怎么结束、批次内重复只收一次、台账重复照收只提示、取消不追问、相机失败中止）、`filesend 31`、`filetake 29`、`auth 22`（PIN 存储、登录码解析、登录确认接口、改 PIN）、`connect-hint 72`（失败文案归类：原因判对、401/request:fail 不漏给用户、判断顺序不误判；状态条 `barView` 与状态卡 `cardView` 同一套结论）、`invoicesend 23`（重复票清单：全不勾、部分勾、无选择器一律不发、无重复、超限）、`zip 14`、`selection 13`、`collect-page 23`（收票页五卡结构（含拍照识别入口）、扫码只有一个入口且没有单次/批量之分、bindtap 与方法一一对应、冗余入口不回归、导入/归档文案区分、重复票改用共用组件）、`conn-bar 44`（状态条组件四件套、全局注册、四个页面挂载、详情与设置页不挂、旧徽标不许回来、导出页不再「存过地址就当连上」、设置页自己有状态卡且旧的「状态：已配置」不许回来）、`collect-status 18`（收票页状态机：没配地址说未连接、请求失败说连不上并给连接入口、同步成功才说已连接、中途断线立刻改口且张数清零）、`list-layout 24`（台账页三层结构、概览不留四等分统计条、最近录入降级为 pill、列表项不放 12 位代码、空态一键去收票）、`collect-send 21`（发送弹窗查看这批票：确认跳转、稍后不跳、无批次单按钮、本地去重张数计入跳过）、`fsx 11`、`photo-queue 49`（拍照上传队列：压缩、并发上限 2、单批 50 张、500ms 快门防抖、15 秒超时、重拍/重试/移除时旧回调作废、本地判重同批与台账镜像）、`ocr-api 18`（OCR 上传与轮询接口：地址/文件名/带 PIN、错误优先取后端 error、非 JSON 兜底、未配置地址拒绝）、`photoview 38`（核对卡：9 行字段与来源标（含销售方抬头/税号）、失败/进行中文案、统计播报、发送草稿、重复面板列表）、`dup-panel 21`（共用重复票面板：默认不勾、全选切换、零勾点发送给提示、confirm/skip 事件、收票页与拍照页都挂）、`photo-page 68`（拍照页结构：页内相机、连拍、核对页只读、重拍/移除确认、相机权限引导、退出保护、发送成功只移可发送项、重复票回传）。
 - **电脑端网页 25 套 / 640 项检查**（`vm.runInThisContext` + 假 DOM / 假 XHR，直接加载 `desktop/web/*.js`）：
-  `invoice-row 30`（台账行渲染：9 列、不再有批次列、录入时间拆行、标移到号码下面、转义与空列表）、`preview 25`（预览弹层：打开、关闭、不可预览格式只提示、文本转义与体积上限）、`ledger-render 23`（选中合计金额按分累加）、`events 24`（事件类型中文标签，含扫描后端 `MarkEvent` 校验无遗漏；事件时间必须是北京时间）、`reimburser-fill 47`（粘贴解析、建议池去重与按出现次数排序（常用的排前、筛选后不缩水、无筛选时按全量重建让改名后的旧值消失）、复制按钮有无、批量填报销人走页面内模态框：打开/取消/提交/留空清空、开票日期用原生日期选择器：旧格式归一成 ISO、认不出的脏值保存时原样保留不被抹掉）、`suggest 42`（自绘历史值浮层：聚焦展开、打字过滤、最多 8 条、上下键 + 回车选值、Esc 只收浮层、选完补发 change、数据刷新同步、浮层自身滚动不收起、刚填过的置顶、超过 8 条时给出「共 N 位」总数提示）、`stat-filter 21`（统计卡片与筛选面板双向同步、最近录入按日期筛并取全表口径）、`upload-progress 14`（批量上传回调下标从 0 起，一个文件只占一行）、`logout 10`（退出按钮绑定、POST logout、重载回登录态、失败提示）、`script-order 4`（按 index.html 顺序加载全部脚本，防顶层声明冲突把 render.js 整份搞挂）、`filter-panel 37`（查询参数拼装、不再发送 keyword/batch、重置与计数、colgroup/表头/行三处列数一致、表头必须跟随列内容对齐：文字列左、金额和操作右，不许改回统一居中；操作列与金额列一样补 14px 右内边距）、`time-format 22`（UTC 串统一换北京时间、带偏移按绝对时刻算、本地文本不二次 +8、系统时区改成 UTC 后结果不变）、`drag-select 15`（表格拖拽勾选：往下/往上拖、起始行已勾则整片取消、拖出再拖回区间外恢复原状、勾选框本身不触发、拖到表外保持区间、失焦收尾）、`buyer-edit 23`（补录弹窗购买方抬头/税号两栏：打开带入、修改算脏、保存去空白、清空仍显式带空串、新增也能带、行内编辑保留、两栏无星号）。
+  `invoice-row 36`（台账行渲染：13 列、购销方四列与缺省空单元格、不再有批次列、录入时间拆行、标移到号码下面、转义与空列表）、`preview 25`（预览弹层：打开、关闭、不可预览格式只提示、文本转义与体积上限）、`ledger-render 23`（选中合计金额按分累加）、`events 24`（事件类型中文标签，含扫描后端 `MarkEvent` 校验无遗漏；事件时间必须是北京时间）、`reimburser-fill 47`（粘贴解析、建议池去重与按出现次数排序（常用的排前、筛选后不缩水、无筛选时按全量重建让改名后的旧值消失）、复制按钮有无、批量填报销人走页面内模态框：打开/取消/提交/留空清空、开票日期用原生日期选择器：旧格式归一成 ISO、认不出的脏值保存时原样保留不被抹掉）、`suggest 42`（自绘历史值浮层：聚焦展开、打字过滤、最多 8 条、上下键 + 回车选值、Esc 只收浮层、选完补发 change、数据刷新同步、浮层自身滚动不收起、刚填过的置顶、超过 8 条时给出「共 N 位」总数提示）、`stat-filter 21`（统计卡片与筛选面板双向同步、最近录入按日期筛并取全表口径）、`upload-progress 14`（批量上传回调下标从 0 起，一个文件只占一行）、`logout 10`（退出按钮绑定、POST logout、重载回登录态、失败提示）、`script-order 4`（按 index.html 顺序加载全部脚本，防顶层声明冲突把 render.js 整份搞挂）、`filter-panel 48`（查询参数拼装、不再发送 keyword/batch、重置与计数、表头 13 列且每列带 data-col、无 colgroup、表头必须跟随列内容对齐：文字列左、金额和操作右，不许改回统一居中；操作列与金额列一样补 14px 右内边距）、`time-format 22`（UTC 串统一换北京时间、带偏移按绝对时刻算、本地文本不二次 +8、系统时区改成 UTC 后结果不变）、`drag-select 15`（表格拖拽勾选：往下/往上拖、起始行已勾则整片取消、拖出再拖回区间外恢复原状、勾选框本身不触发、拖到表外保持区间、失焦收尾）、`buyer-edit 23`（补录弹窗购买方抬头/税号两栏：打开带入、修改算脏、保存去空白、清空仍显式带空串、新增也能带、行内编辑保留、两栏无星号）、`ledger-columns 41`（列显示偏好：默认全显、隐藏写入 localStorage 并立即生效、重新加载沿用、恢复默认、至少保留一列、未知列与非法存储降级、隐私模式抛错不崩、表格最小宽度随可见列重算、面板开合）。
 - **电脑端**：Go 标准测试分布在 `internal/api`、`internal/buyer`、`internal/files`、`internal/ledger`、`internal/ocr`、`internal/registry`、`internal/discovery` 各包内。`internal/ocr` 覆盖二维码解码、旁路进程协议（跳过日志行、超时自杀重启、绝对路径、ctx 取消）、字段提取（购买方/销售方区分、分行框兜底）、字段合并（二维码优先 + 冲突告警）、任务队列与 API 上传/轮询流程。
 - 起服务冒烟：启动 `go run .` 后 `curl /api/health`、`/api/connect-qr.png` 应返回 200；台账接收/补录/手动录入/清理/导出接口应返回 200。
 

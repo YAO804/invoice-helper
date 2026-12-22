@@ -24,6 +24,9 @@ func assertFullInvoiceFields(t *testing.T, fields Fields) {
 	if fields.BuyerName != "深圳市甲有限公司" || fields.BuyerTaxNo != "91440300MA5TEST001" {
 		t.Fatalf("购买方字段错误: %+v", fields)
 	}
+	if fields.SellerName != "别的公司" || fields.SellerTaxNo != "91440300MA5TEST009" {
+		t.Fatalf("销售方字段错误: %+v", fields)
+	}
 	if fields.Number != "26932000001877489821" || fields.IssueDate != "2026-11-10" || fields.Total != "10500.00" {
 		t.Fatalf("号码/日期/金额错误: %+v", fields)
 	}

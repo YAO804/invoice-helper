@@ -80,6 +80,7 @@ func orientationScore(lines []Line, fields Fields, height int) int {
 	for _, value := range []string{
 		fields.Number, fields.IssueDate, fields.Total, fields.Kind,
 		strings.TrimSpace(fields.BuyerName), strings.TrimSpace(fields.BuyerTaxNo),
+		strings.TrimSpace(fields.SellerName), strings.TrimSpace(fields.SellerTaxNo),
 	} {
 		if value != "" {
 			score++

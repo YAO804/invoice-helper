@@ -29,19 +29,23 @@ var (
 // ExtractFields 从 OCR 文字行里抽台账需要的字段。
 //
 // 坐标必须带上：发票上购买方与销售方都有「名称 / 税号」，只按文字找第一个会抓到销售方。
-// 购买方信息固定在版面左上方，所以先按「购买方信息」锚点和横向位置圈出购买方区域。
+// 发票版式固定左购右销：先按「购买方信息」「销售方信息」锚点算出两栏分界，
+// 没有锚点（竖排标签常被 OCR 认残）时退回版面中线。
 func ExtractFields(lines []Line, imageWidth int) Fields {
 	clean := cleanLines(lines)
 	ordered := sortLines(clean)
 	buyerLines := buyerRegion(ordered, imageWidth)
+	sellerLines := sellerRegion(ordered, imageWidth)
 
 	fields := Fields{
-		BuyerName:  extractName(buyerLines),
-		BuyerTaxNo: extractTaxNo(buyerLines),
-		Number:     extractNumber(ordered),
-		Code:       extractCode(ordered),
-		IssueDate:  extractIssueDate(ordered),
-		Total:      extractTotal(ordered),
+		BuyerName:   extractName(buyerLines),
+		BuyerTaxNo:  extractTaxNo(buyerLines),
+		SellerName:  extractName(sellerLines),
+		SellerTaxNo: extractTaxNo(sellerLines),
+		Number:      extractNumber(ordered),
+		Code:        extractCode(ordered),
+		IssueDate:   extractIssueDate(ordered),
+		Total:       extractTotal(ordered),
 	}
 	fields.Kind = extractKind(ordered, fields.Number)
 	return fields
@@ -91,13 +95,15 @@ func applyQRField(label string, qrValue string, ocrValue string, target *string,
 
 func sourcesOfOCR(fields Fields) Sources {
 	return Sources{
-		Number:     sourceIf(fields.Number),
-		Code:       sourceIf(fields.Code),
-		Kind:       sourceIf(fields.Kind),
-		IssueDate:  sourceIf(fields.IssueDate),
-		Total:      sourceIf(fields.Total),
-		BuyerName:  sourceIf(fields.BuyerName),
-		BuyerTaxNo: sourceIf(fields.BuyerTaxNo),
+		Number:      sourceIf(fields.Number),
+		Code:        sourceIf(fields.Code),
+		Kind:        sourceIf(fields.Kind),
+		IssueDate:   sourceIf(fields.IssueDate),
+		Total:       sourceIf(fields.Total),
+		BuyerName:   sourceIf(fields.BuyerName),
+		BuyerTaxNo:  sourceIf(fields.BuyerTaxNo),
+		SellerName:  sourceIf(fields.SellerName),
+		SellerTaxNo: sourceIf(fields.SellerTaxNo),
 	}
 }
 
@@ -130,23 +136,25 @@ func sortLines(lines []Line) []Line {
 	return out
 }
 
-// buyerRegion 圈出购买方信息所在的文字行。
-// 发票版式：购买方信息在左栏，销售方信息在右栏。
-// 竖排的「购买方信息/销售方信息」标签经常被 OCR 认残（如「天方信」「售方款」），
-// 此时不能拿标签当锚点，退回按版面中线分左右；过滤用文字框中心而不是左边缘，
-// 否则右栏较长的名称偶发越过中线偏左时会混进购买方。
-func buyerRegion(lines []Line, imageWidth int) []Line {
-	buyerAnchor, hasBuyer := findAnchor(lines, "购买方")
-	sellerAnchor, hasSeller := findAnchor(lines, "销售方")
-
+// partySplit 返回左栏（购买方）与右栏（销售方）的分界 X 坐标。
+// 销售方标签贴在右栏左侧，有它时比版面中线更准；标签认残时按版面中线分左右。
+// 过滤用文字框中心而不是左边缘，否则右栏较长的名称偶发越过中线偏左时会串栏。
+func partySplit(buyerAnchor Line, hasBuyer bool, sellerAnchor Line, hasSeller bool, imageWidth int) float64 {
 	split := 0.0
 	if imageWidth > 0 {
 		split = float64(imageWidth) * 0.5
 	}
 	if hasSeller && sellerAnchor.MinX > 0 && (!hasBuyer || sellerAnchor.MinX > buyerAnchor.MinX) {
-		// 销售方标签贴在右栏左侧，比版面中线更精确
 		split = sellerAnchor.MinX
 	}
+	return split
+}
+
+// buyerRegion 圈出购买方信息所在的文字行（版面左栏）。
+func buyerRegion(lines []Line, imageWidth int) []Line {
+	buyerAnchor, hasBuyer := findAnchor(lines, "购买方")
+	sellerAnchor, hasSeller := findAnchor(lines, "销售方")
+	split := partySplit(buyerAnchor, hasBuyer, sellerAnchor, hasSeller, imageWidth)
 
 	minY := 0.0
 	if hasBuyer {
@@ -161,6 +169,32 @@ func buyerRegion(lines []Line, imageWidth int) []Line {
 			continue
 		}
 		if split > 0 && (line.MinX+line.MaxX)/2 >= split {
+			continue
+		}
+		out = append(out, line)
+	}
+	return out
+}
+
+// sellerRegion 圈出销售方信息所在的文字行（版面右栏），与 buyerRegion 共用同一条分界。
+func sellerRegion(lines []Line, imageWidth int) []Line {
+	buyerAnchor, hasBuyer := findAnchor(lines, "购买方")
+	sellerAnchor, hasSeller := findAnchor(lines, "销售方")
+	split := partySplit(buyerAnchor, hasBuyer, sellerAnchor, hasSeller, imageWidth)
+
+	minY := 0.0
+	if hasSeller {
+		minY = sellerAnchor.MinY - 4
+	}
+	out := make([]Line, 0, len(lines))
+	for _, line := range lines {
+		if strings.Contains(line.Text, "购买方") || isDetailLine(line.Text) {
+			continue
+		}
+		if hasSeller && line.MinY < minY {
+			continue
+		}
+		if split > 0 && (line.MinX+line.MaxX)/2 < split {
 			continue
 		}
 		out = append(out, line)

@@ -55,7 +55,8 @@ const parsed = {
   typeLabel: '普通发票',
   issueTime: '2026-08-02 10:00:00',
   amount: { withTax: '147.00' },
-  buyer: { name: '宁波示例科技有限公司', idNum: '91330200MA2ABCDE1X' }
+  buyer: { name: '宁波示例科技有限公司', idNum: '91330200MA2ABCDE1X' },
+  seller: { name: '成都示例商贸有限公司', idNum: '91510100MA6SELLER1' }
 }
 const xml = draft.fromParsed(parsed)
 check('号码', xml.number, '26932000001295659876')
@@ -65,12 +66,17 @@ check('金额', xml.total_cent, 14700)
 check('来源 xml', xml.source, 'xml')
 check('买方名称带进草稿', xml.buyer_name, '宁波示例科技有限公司')
 check('买方税号带进草稿', xml.buyer_tax_no, '91330200MA2ABCDE1X')
+check('卖方名称带进草稿', xml.seller_name, '成都示例商贸有限公司')
+check('卖方税号带进草稿', xml.seller_tax_no, '91510100MA6SELLER1')
 check('解析失败返回 null', draft.fromParsed({ ok: false }), null)
 
 console.log('\n--- 二维码 / 版式文件没有买方信息 ---')
 check('扫码草稿买方名称为空', qr.buyer_name, '')
 check('扫码草稿买方税号为空', qr.buyer_tax_no, '')
 check('版式文件买方名称为空', draft.fromLayout('pdf').buyer_name, '')
+check('扫码草稿卖方名称为空', qr.seller_name, '')
+check('扫码草稿卖方税号为空', qr.seller_tax_no, '')
+check('版式文件卖方名称为空', draft.fromLayout('pdf').seller_name, '')
 
 console.log('\n--- 版式文件草稿 ---')
 const ofd = draft.fromLayout('ofd')
@@ -89,6 +95,10 @@ check('扫码票发送买方税号是空串', invoice.buyer_tax_no, '')
 const xmlSent = draft.toInvoice(xml)
 check('XML 票发送买方名称', xmlSent.buyer_name, '宁波示例科技有限公司')
 check('XML 票发送买方税号', xmlSent.buyer_tax_no, '91330200MA2ABCDE1X')
+check('扫码票发送卖方名称是空串', invoice.seller_name, '')
+check('扫码票发送卖方税号是空串', invoice.seller_tax_no, '')
+check('XML 票发送卖方名称', xmlSent.seller_name, '成都示例商贸有限公司')
+check('XML 票发送卖方税号', xmlSent.seller_tax_no, '91510100MA6SELLER1')
 
 console.log('\n' + (failCount === 0 ? '全部通过' : failCount + ' 项失败'))
 process.exit(failCount === 0 ? 0 : 1)

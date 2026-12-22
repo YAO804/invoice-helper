@@ -8,14 +8,16 @@ import (
 	"invoice-helper/desktop/internal/ledger"
 )
 
-// invoiceUpdateRequest 在 ledger.Invoice 之外用指针接住购买方两栏，
+// invoiceUpdateRequest 在 ledger.Invoice 之外用指针接住买卖方四栏，
 // 用来区分「请求里没带这个字段」和「显式提交了空串」：
-// 前者沿用台账里的旧值（缓存了旧网页的浏览器不会把 XML 导入的买方信息抹掉），
+// 前者沿用台账里的旧值（缓存了旧网页的浏览器不会把 XML/OCR 带来的信息抹掉），
 // 后者表示用户在补录弹窗里清空了该栏。
 type invoiceUpdateRequest struct {
 	ledger.Invoice
-	BuyerName  *string `json:"buyer_name"`
-	BuyerTaxNo *string `json:"buyer_tax_no"`
+	BuyerName   *string `json:"buyer_name"`
+	BuyerTaxNo  *string `json:"buyer_tax_no"`
+	SellerName  *string `json:"seller_name"`
+	SellerTaxNo *string `json:"seller_tax_no"`
 }
 
 func (d *deps) updateInvoice(w http.ResponseWriter, r *http.Request) {
@@ -39,6 +41,14 @@ func (d *deps) updateInvoice(w http.ResponseWriter, r *http.Request) {
 	if request.BuyerTaxNo != nil {
 		input.BuyerTaxNo = strings.TrimSpace(*request.BuyerTaxNo)
 		opts.BuyerTaxNo = true
+	}
+	if request.SellerName != nil {
+		input.SellerName = strings.TrimSpace(*request.SellerName)
+		opts.SellerName = true
+	}
+	if request.SellerTaxNo != nil {
+		input.SellerTaxNo = strings.TrimSpace(*request.SellerTaxNo)
+		opts.SellerTaxNo = true
 	}
 	if input.Number == "" {
 		writeError(w, http.StatusBadRequest, "发票号码不能为空")

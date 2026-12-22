@@ -25,6 +25,8 @@ func (d *deps) createInvoice(w http.ResponseWriter, r *http.Request) {
 	request.Reimburser = strings.TrimSpace(request.Reimburser)
 	request.BuyerName = strings.TrimSpace(request.BuyerName)
 	request.BuyerTaxNo = strings.TrimSpace(request.BuyerTaxNo)
+	request.SellerName = strings.TrimSpace(request.SellerName)
+	request.SellerTaxNo = strings.TrimSpace(request.SellerTaxNo)
 	if problems := ledger.ValidateManualNew(request); len(problems) > 0 {
 		writeError(w, http.StatusBadRequest, strings.Join(problems, "；"))
 		return

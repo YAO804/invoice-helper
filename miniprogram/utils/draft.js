@@ -56,9 +56,11 @@ function draft(fields) {
     issue_date: fields.issue_date || '',
     total_cent: Number(fields.total_cent) || 0,
     reimburser: fields.reimburser || '',
-    // 购买方抬头/税号：只有 XML 带得出来，二维码和版式文件都留空
+    // 购买方/销售方名称与税号：XML 与拍照识别带得出来，扫码和版式文件留空
     buyer_name: fields.buyer_name || '',
     buyer_tax_no: fields.buyer_tax_no || '',
+    seller_name: fields.seller_name || '',
+    seller_tax_no: fields.seller_tax_no || '',
     source: fields.source || 'manual',
     note: fields.note || ''
   }
@@ -87,6 +89,7 @@ function fromParsed(parsed, extra) {
   if (!parsed || !parsed.ok) return null
   const options = extra || {}
   const buyer = parsed.buyer || {}
+  const seller = parsed.seller || {}
   return draft({
     number: parsed.invoiceNo || '',
     code: '',
@@ -97,6 +100,8 @@ function fromParsed(parsed, extra) {
     // 个人抬头没有 BuyerIdNum，只有名称；电脑端按「有值才比」的规则处理
     buyer_name: buyer.name || '',
     buyer_tax_no: buyer.idNum || '',
+    seller_name: seller.name || '',
+    seller_tax_no: seller.idNum || '',
     source: options.source || 'xml',
     note: 'XML 自动解析'
   })
@@ -122,7 +127,9 @@ function toInvoice(item) {
     total: totalText(item.total_cent),
     reimburser: item.reimburser || '',
     buyer_name: item.buyer_name || '',
-    buyer_tax_no: item.buyer_tax_no || ''
+    buyer_tax_no: item.buyer_tax_no || '',
+    seller_name: item.seller_name || '',
+    seller_tax_no: item.seller_tax_no || ''
   }
 }
 

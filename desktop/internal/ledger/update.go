@@ -2,12 +2,14 @@ package ledger
 
 // UpdateOption 说明本次更新中调用方显式提交了哪些字段。
 //
-// 补录表单历史上没有购买方两栏，整条覆盖会把 XML 导入带来的抬头/税号抹掉，
-// 所以零值默认「空串沿用旧值」。现在网页表单会明确提交这两栏，
+// 补录表单历史上没有买卖方四栏，整条覆盖会把 XML/OCR 带来的信息抹掉，
+// 所以零值默认「空串沿用旧值」。现在网页表单会明确提交这四栏，
 // 对应标记置 true 时以本次提交为准——空串表示用户要清空。
 type UpdateOption struct {
-	BuyerName  bool
-	BuyerTaxNo bool
+	BuyerName   bool
+	BuyerTaxNo  bool
+	SellerName  bool
+	SellerTaxNo bool
 }
 
 func (s *Store) Update(id int, input Invoice, options ...UpdateOption) (Invoice, bool, error) {
@@ -35,6 +37,12 @@ func (s *Store) Update(id int, input Invoice, options ...UpdateOption) (Invoice,
 	}
 	if !opt.BuyerTaxNo {
 		input.BuyerTaxNo = fallback(input.BuyerTaxNo, old.BuyerTaxNo)
+	}
+	if !opt.SellerName {
+		input.SellerName = fallback(input.SellerName, old.SellerName)
+	}
+	if !opt.SellerTaxNo {
+		input.SellerTaxNo = fallback(input.SellerTaxNo, old.SellerTaxNo)
 	}
 	list[id-1] = input
 

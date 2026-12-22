@@ -62,7 +62,7 @@ const converted = draftMaker.toInvoice(draft('N1'))
 check('转换发票号码', converted.number, 'N1')
 check('转换价税合计', converted.total, '105.00')
 check('转换报销人', converted.reimburser, '')
-check('已删字段不进入传输', converted.seller_name, undefined)
+check('扫码草稿卖方字段以空串发送（不造假数据）', converted.seller_name, '')
 check('金额为 0 时留空', draftMaker.toInvoice({ number: 'N0', total_cent: 0 }).total, '')
 
 stubMatches = { N1: { number: 'N1', total: '105.00' } }

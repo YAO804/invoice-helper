@@ -53,6 +53,10 @@ const row = {
   issue_date: '2026-08-02',
   total: '1288.00',
   reimburser: '张三',
+  buyer_name: '宁波示例科技有限公司',
+  buyer_tax_no: '91330200MA2ABCDE1X',
+  seller_name: '成都示例商贸有限公司',
+  seller_tax_no: '91510100MA6SELLER1',
   batch: 'B20261118-093729-174',
   created_at: '2026-11-18 09:10:18',
   duplicate: true,
@@ -69,8 +73,8 @@ function render(items, selected) {
 
 const html = render([row], [7])
 
-/* 1. 列数没变：仍然是 9 个单元格，否则表头和行会对不齐 */
-check('一行 9 个单元格', (html.match(/<td/g) || []).length, 9)
+/* 1. 列数没变：13 个单元格（勾选 + 11 数据列 + 操作），否则表头和行会对不齐 */
+check('一行 13 个单元格', (html.match(/<td/g) || []).length, 13)
 
 /* 2. 录入时间拆成日期 + 时间两行，完整值留在 title */
 check('录入时间拆行', html.includes('2026-08-02'), true)
@@ -130,8 +134,17 @@ const noTime = Object.assign({}, row, { created_at: '' })
 const noTimeHtml = render([noTime], [])
 check('无录入时间不产生空行', noTimeHtml.includes('<div class="muted tiny">'), false)
 
-/* 11. 空列表占位要跨 9 列 */
-check('空列表 colspan 为 9', render([], []), '<tr><td colspan="9" class="empty">没有匹配的发票</td></tr>')
+/* 11. 购销方四列都渲染出来，缺省时输出空单元格不报错 */
+check('购买方名称列', html.includes('<td class="col-buyer-name" data-col="buyer_name" title="宁波示例科技有限公司">宁波示例科技有限公司</td>'), true)
+check('购买方税号列', html.includes('<td class="col-buyer-tax" data-col="buyer_tax_no" title="91330200MA2ABCDE1X">91330200MA2ABCDE1X</td>'), true)
+check('销售方名称列', html.includes('<td class="col-seller-name" data-col="seller_name" title="成都示例商贸有限公司">成都示例商贸有限公司</td>'), true)
+check('销售方税号列', html.includes('<td class="col-seller-tax" data-col="seller_tax_no" title="91510100MA6SELLER1">91510100MA6SELLER1</td>'), true)
+const noParty = render([Object.assign({}, row, { buyer_name: undefined, seller_name: null })], [])
+check('无购销方信息输出空单元格', noParty.includes('<td class="col-buyer-name" data-col="buyer_name"></td>'), true)
+check('无卖方信息输出空单元格', noParty.includes('<td class="col-seller-name" data-col="seller_name"></td>'), true)
+
+/* 12. 空列表占位要跨 13 列 */
+check('空列表 colspan 为 13', render([], []), '<tr><td colspan="13" class="empty">没有匹配的发票</td></tr>')
 
 console.log('\n合计 ' + (pass + fail) + ' 项：PASS ' + pass + ' · FAIL ' + fail)
 if (fail) process.exitCode = 1

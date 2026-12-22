@@ -107,16 +107,19 @@ check('筛选面板有仅看抬头不符', html.includes('id="invOnlyBuyerMismat
 check('页面有抬头设置入口', html.includes('id="buyerSettingBtn"'), true)
 check('页面有抬头设置弹窗', html.includes('id="buyerModal"'), true)
 
-// 表头与行的列数必须对得上：colgroup 里 9 个 col，thead 里 9 个 th。
+// 表头与行的列数必须对得上：13 个 th（勾选 + 11 个数据列 + 操作），行里也是 13 个 td。
+// 2026-12-22 起列宽改由 CSS 固定列宽 + JS 计算表格最小宽度（列可隐藏），不再用 colgroup。
 // 页面里还有文件列表等别的表，必须先定位到台账这张。
 const tableStart = html.indexOf('<table class="invoice-table">')
 const tableEnd = html.indexOf('</table>', tableStart)
 const table = html.slice(tableStart, tableEnd)
-const colgroup = table.slice(table.indexOf('<colgroup>'), table.indexOf('</colgroup>'))
 const thead = table.slice(table.indexOf('<thead>'), table.indexOf('</thead>'))
-check('colgroup 9 列', (colgroup.match(/<col /g) || []).length, 9)
+check('不再使用 colgroup', table.includes('<colgroup>'), false)
 // <th 会匹配到 <thead 本身，所以要带上后一个字符一起判断
-check('表头 9 列', (thead.match(/<th[ >]/g) || []).length, 9)
+check('表头 13 列', (thead.match(/<th[ >]/g) || []).length, 13)
+for (const key of ['number', 'code', 'kind', 'issue_date', 'total', 'buyer_name', 'buyer_tax_no', 'seller_name', 'seller_tax_no', 'reimburser', 'created_at']) {
+  check('表头带 data-col ' + key, thead.includes('data-col="' + key + '"'), true)
+}
 
 console.log('\n--- 表头对齐 ---')
 // 表头默认跟本列内容同一种对齐：文字列左、金额右。

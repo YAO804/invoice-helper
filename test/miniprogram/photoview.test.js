@@ -20,11 +20,13 @@ const doneItem = {
   fields: {
     number: '26932000001877489821', code: '', kind: '数电票',
     issue_date: '2026-11-10', total: '10500.00',
-    buyer_name: '深圳市甲有限公司', buyer_tax_no: '91440300MA5TEST001'
+    buyer_name: '深圳市甲有限公司', buyer_tax_no: '91440300MA5TEST001',
+    seller_name: '成都市乙商贸有限公司', seller_tax_no: '91510100MA6TEST002'
   },
   sources: {
     number: 'qr', code: '', kind: 'qr', issue_date: 'qr', total: 'qr',
-    buyer_name: 'ocr', buyer_tax_no: 'ocr'
+    buyer_name: 'ocr', buyer_tax_no: 'ocr',
+    seller_name: 'ocr', seller_tax_no: 'ocr'
   },
   warnings: ['未识别到发票代码'], buyerMismatch: true,
   error: '', dupWith: 0, dupLedger: false, photoDuplicate: false
@@ -35,9 +37,11 @@ const card = view.toCard(doneItem, 0)
 check('标题优先用抬头', card.title, '深圳市甲有限公司')
 check('状态文字', card.statusText, '已识别')
 check('不符票 tone 为 warn', card.tone, 'warn')
-check('字段行固定七行', card.rows.length, 7)
+check('字段行固定九行', card.rows.length, 9)
 check('号码带二维码来源', card.rows[0], { label: '发票号码', value: doneItem.fields.number, empty: false, source: '二维码' })
 check('抬头带票面识别来源', card.rows[5], { label: '购买方抬头', value: '深圳市甲有限公司', empty: false, source: '票面识别' })
+check('销方抬头带票面识别来源', card.rows[7], { label: '销售方抬头', value: '成都市乙商贸有限公司', empty: false, source: '票面识别' })
+check('销方税号带票面识别来源', card.rows[8], { label: '销售方税号', value: '91510100MA6TEST002', empty: false, source: '票面识别' })
 check('空字段显示未识别且无来源', card.rows[1], { label: '发票代码', value: '未识别', empty: true, source: '' })
 check('抬头不符进标签', card.tags, [{ text: '抬头不符', tone: 'badge-warn' }])
 check('提醒带上', card.warnings, ['未识别到发票代码'])
@@ -92,7 +96,8 @@ check('只发送识别完成且有号码的', drafts.length, 1)
 check('草稿字段', drafts[0], {
   number: '26932000001877489821', code: '', kind: '数电票',
   issue_date: '2026-11-10', total_cent: 1050000, reimburser: '',
-  buyer_name: '深圳市甲有限公司', buyer_tax_no: '91440300MA5TEST001'
+  buyer_name: '深圳市甲有限公司', buyer_tax_no: '91440300MA5TEST001',
+  seller_name: '成都市乙商贸有限公司', seller_tax_no: '91510100MA6TEST002'
 })
 const centsDraft = view.toDraft({ phase: 'done', fields: { number: 'N2', total: '13.5', kind: '' } })
 check('金额转成分', centsDraft.total_cent, 1350)

@@ -204,6 +204,9 @@
               <option value="issued">开票日期</option>
               <option value="reimburser">报销人</option>
             </select>
+            <button id="invoiceColumnsBtn" type="button" class="btn btn-ghost" aria-expanded="false" aria-controls="invoiceColumnsPanel" title="选择台账里显示哪些列">
+              显示列 <span id="invoiceHiddenColumnCount" class="filter-count" hidden>0</span>
+            </button>
             <button id="filterToggleBtn" type="button" class="btn btn-ghost" aria-expanded="false" aria-controls="filterPanel">
               筛选 <span id="filterCount" class="filter-count" hidden>0</span>
             </button>
@@ -237,6 +240,15 @@
           </div>
         </div>
 
+        <div id="invoiceColumnsPanel" class="column-panel" hidden>
+          <div class="column-panel-head">
+            <span class="strong">选择要显示的列</span>
+            <button id="resetInvoiceColumnsBtn" type="button" class="btn btn-ghost btn-sm">恢复默认</button>
+          </div>
+          <div id="invoiceColumnToggles" class="column-toggles"></div>
+          <p class="hint">勾选立即生效并自动记住，下次打开还是这套列；选择框和操作列固定显示。</p>
+        </div>
+
         <div id="importPreview" class="import-preview"></div>
 
         <div class="table-meta">
@@ -249,23 +261,21 @@
 
         <div class="table-wrap">
           <table class="invoice-table">
-            <colgroup>
-              <col class="col-check">
-              <col class="col-number">
-              <col class="col-code">
-              <col class="col-kind">
-              <col class="col-issued">
-              <col class="col-total">
-              <col class="col-reimburser">
-              <col class="col-created">
-              <col class="col-actions">
-            </colgroup>
             <thead>
               <tr>
                 <th class="col-check"><input id="selectAll" type="checkbox" aria-label="全选当前页"></th>
-                <th>发票号码</th><th>发票代码</th><th>票种</th><th>开票日期</th>
-                <th class="num">价税合计</th><th title="点击单元格可直接填写报销人">报销人</th>
-                <th>录入时间</th><th class="col-actions">操作</th>
+                <th class="col-number" data-col="number">发票号码</th>
+                <th class="col-code" data-col="code">发票代码</th>
+                <th class="col-kind" data-col="kind">票种</th>
+                <th class="col-issued" data-col="issue_date">开票日期</th>
+                <th class="col-total num" data-col="total">价税合计</th>
+                <th class="col-buyer-name" data-col="buyer_name">购买方名称</th>
+                <th class="col-buyer-tax" data-col="buyer_tax_no">购买方税号</th>
+                <th class="col-seller-name" data-col="seller_name">销售方名称</th>
+                <th class="col-seller-tax" data-col="seller_tax_no">销售方税号</th>
+                <th class="col-reimburser" data-col="reimburser" title="点击单元格可直接填写报销人">报销人</th>
+                <th class="col-created" data-col="created_at">录入时间</th>
+                <th class="col-actions">操作</th>
               </tr>
             </thead>
             <tbody id="invoiceBody"></tbody>
@@ -363,6 +373,8 @@
         <label><span class="field-label">价税合计 <span class="required">*</span></span> <input id="editTotal" type="text" placeholder="0.00"></label>
         <label><span class="field-label">购买方抬头</span> <input id="editBuyerName" type="text" placeholder="票面购买方名称"></label>
         <label><span class="field-label">购买方税号</span> <input id="editBuyerTaxNo" type="text" placeholder="票面购买方纳税人识别号"></label>
+        <label><span class="field-label">销售方名称</span> <input id="editSellerName" type="text" placeholder="票面销售方名称"></label>
+        <label><span class="field-label">销售方税号</span> <input id="editSellerTaxNo" type="text" placeholder="票面销售方纳税人识别号"></label>
         <label><span class="field-label">报销人</span> <input id="editReimburser" type="text" placeholder="由报销人自行补录"></label>
         <p id="requiredHint" class="required-hint">带 <span class="required">*</span> 的字段新增时必填</p>
       </div>
@@ -455,6 +467,7 @@
   <script src="/ledger-api.js"></script>
   <script src="/ledger-render.js"></script>
   <script src="/ledger-stats.js"></script>
+  <script src="/ledger-columns.js"></script>
   <script src="/modal-guard.js"></script>
   <script src="/form-validate.js"></script>
   <script src="/drag-select.js"></script>

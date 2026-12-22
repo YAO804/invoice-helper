@@ -29,6 +29,7 @@ const EDIT_FIELDS = [
   ['number', 'editNumber'], ['code', 'editCode'], ['kind', 'editKind'],
   ['issue_date', 'editIssueDate'], ['total', 'editTotal'],
   ['buyer_name', 'editBuyerName'], ['buyer_tax_no', 'editBuyerTaxNo'],
+  ['seller_name', 'editSellerName'], ['seller_tax_no', 'editSellerTaxNo'],
   ['reimburser', 'editReimburser']
 ]
 const BUYER_FIELDS = [['name', 'buyerNameInput'], ['tax_no', 'buyerTaxInput']]
@@ -108,6 +109,8 @@ function invoicePayload(item, overrides) {
     total: item.total || '',
     buyer_name: item.buyer_name || '',
     buyer_tax_no: item.buyer_tax_no || '',
+    seller_name: item.seller_name || '',
+    seller_tax_no: item.seller_tax_no || '',
     reimburser: item.reimburser || ''
   }
   return Object.assign(payload, overrides || {})
@@ -778,6 +781,13 @@ function bindLedgerEvents() {
   })
 
   document.addEventListener('change', (event) => {
+    const columnToggle = event.target.closest && event.target.closest('.invoice-column-toggle')
+    if (columnToggle) {
+      if (typeof setInvoiceColumnVisible === 'function') {
+        setInvoiceColumnVisible(columnToggle.dataset.columnKey, columnToggle.checked)
+      }
+      return
+    }
     if (!event.target.classList.contains('invoice-check')) return
     const id = Number(event.target.dataset.id)
     if (event.target.checked) selectedInvoices.add(id)
@@ -816,6 +826,14 @@ function bindLedgerEvents() {
     if (editButton) {
       const item = (invoiceData.items || []).find((row) => row.id === Number(editButton.dataset.id))
       if (item) openForm(item)
+      return
+    }
+    if (event.target.closest('#invoiceColumnsBtn')) {
+      if (typeof toggleInvoiceColumnsPanel === 'function') toggleInvoiceColumnsPanel()
+      return
+    }
+    if (event.target.closest('#resetInvoiceColumnsBtn')) {
+      if (typeof resetInvoiceColumnVisibility === 'function') resetInvoiceColumnVisibility()
       return
     }
     if (event.target.closest('#invoiceCreateBtn')) return openForm(null)
@@ -896,6 +914,7 @@ function bindLedgerEvents() {
 function startLedgerApp() {
   if (window.__ledgerStarted) return
   window.__ledgerStarted = true
+  if (typeof initInvoiceColumnControls === 'function') initInvoiceColumnControls()
   bindLedgerEvents()
   refreshLedger()
 }

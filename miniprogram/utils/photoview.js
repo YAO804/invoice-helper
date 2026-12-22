@@ -14,7 +14,9 @@ const FIELD_ROWS = [
   ['issue_date', '开票日期'],
   ['total', '价税合计'],
   ['buyer_name', '购买方抬头'],
-  ['buyer_tax_no', '购买方税号']
+  ['buyer_tax_no', '购买方税号'],
+  ['seller_name', '销售方抬头'],
+  ['seller_tax_no', '销售方税号']
 ]
 const SOURCE_TEXT = { qr: '二维码', ocr: '票面识别' }
 
@@ -125,7 +127,9 @@ function toDraft(item) {
     total_cent: draft.toCents(fields.total),
     reimburser: '',
     buyer_name: fields.buyer_name || '',
-    buyer_tax_no: fields.buyer_tax_no || ''
+    buyer_tax_no: fields.buyer_tax_no || '',
+    seller_name: fields.seller_name || '',
+    seller_tax_no: fields.seller_tax_no || ''
   }
 }
 
