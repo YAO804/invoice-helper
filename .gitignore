@@ -13,6 +13,8 @@ desktop/data/*
 desktop/bin/
 desktop/config.local.json
 desktop/*.exe
+# 本地 OCR 旁路组件（体积大，打包时从官方包解压放到这里，随安装包分发）
+desktop/ocr/
 
 # 发布包（编译产物 + 打包 zip），不进版本库
 release/

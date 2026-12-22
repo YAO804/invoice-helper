@@ -4,7 +4,7 @@
 ; 直接编译本脚本：ISCC.exe invoice-helper.iss
 
 #define AppName "攒票小匣"
-#define AppVersion "0.7.2"
+#define AppVersion "0.7.3"
 #define AppExe "invoice-helper-desktop.exe"
 #define AppFolder "ZanPiaoXiaXia"
 
@@ -51,6 +51,9 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [Files]
 Source: "..\..\dist\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
+; 本地 OCR 组件随安装包一起发，同事装一次就齐（拍照识别不用再手动放 ocr 目录）。
+; 源目录不进 Git：打包前把 RapidOCR-json 官方包解压到 desktop\ocr\RapidOCR-json\。
+Source: "..\ocr\*"; DestDir: "{app}\ocr"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Dirs]
 ; data 是运行时唯一的写入点。安装位置允许用户自己改（比如挪到 D 盘省 C 盘空间），

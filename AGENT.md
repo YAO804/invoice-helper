@@ -41,7 +41,7 @@ invoice-helper/
 │   ├── internal/               # api / buyer / config / discovery / files / ledger / ocr / registry
 │   ├── web/                    # 纯 HTML/CSS/JS，由 embed 嵌入二进制
 │   ├── data/                   # 运行时数据，不提交 Git（保留 .gitkeep）
-│   ├── ocr/                    # 可选本地 OCR 旁路目录（RapidOCR-json / PaddleOCR-json），不提交 Git
+│   ├── ocr/                    # 打包源：RapidOCR-json 官方包解压到此，安装包会带上（不提交 Git，见 .gitignore）
 │   └── README.md
 ├── shared/protocol.md          # 两端通信协议（当前 v0.10）
 ├── test/

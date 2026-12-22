@@ -77,6 +77,8 @@ go build -trimpath -ldflags "-s -w -H=windowsgui" -o ../dist/invoice-helper-desk
 desktop\installer\build-installer.bat
 ```
 
+安装包**自带本地 OCR 组件**（拍照识别用，不用额外装）。组件不进 Git：打包前把 RapidOCR-json v0.2.0 官方包解压到 `desktop\ocr\RapidOCR-json\`（里面应有 `RapidOCR-json.exe` 和 `models\`），脚本会检查并一起压进安装包；同事拿到一个安装包装一次即可用全部功能。
+
 产物在 `dist\攒票小匣-电脑端-v<版本>-安装包.exe`。安装包装到 `%LOCALAPPDATA%\Programs\ZanPiaoXiaXia`，`data` 就在 exe 旁边——升级和卸载都不会动台账；需要管理员权限只是为了在装的时候一次性写好 8765/TCP 与 5353/UDP 的防火墙规则。
 
 **可以装到别的盘**（比如 C 盘紧张、想放 D 盘）：安装向导第二页直接改目标目录即可，`data` 会跟着过去，升级和卸载的规则不变。安装程序会显式把 `{app}\data` 设成 `Users: 修改`，避免某些盘符根目录只给只读、导致台账写不进去。注意别装在移动硬盘/U 盘上——拔掉就启动不了，开机自启也会失败。

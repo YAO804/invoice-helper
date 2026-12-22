@@ -205,7 +205,7 @@ invoice-helper/
 │       └── discover.js          # mDNS 自动发现电脑地址（安卓）
 ├── desktop/
 │   ├── internal/                # 电脑端 Go 模块目录：api / buyer / config / discovery / files / ledger / ocr / registry
-│   ├── ocr/                     # 可选本地 OCR 旁路程序（RapidOCR-json / PaddleOCR-json），不提交 Git
+│   ├── ocr/                     # 打包源：RapidOCR-json 官方包解压到此，安装包会带上（不提交 Git）
 │   ├── web/                     # 本地网页静态文件
 │   ├── data/                    # 运行时数据，不提交 Git
 │   └── README.md                # 电脑端目录约定
