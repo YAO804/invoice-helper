@@ -3,6 +3,9 @@ package ocr
 import (
 	"context"
 	"errors"
+	"image"
+	"image/png"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -246,5 +249,34 @@ func TestServiceRejectsWhenQueueFull(t *testing.T) {
 	}
 	if fullErr == nil || !strings.Contains(fullErr.Error(), "队列已满") {
 		t.Fatalf("队列满时应报错，实际 %v", fullErr)
+	}
+}
+
+// 侧拍照片：识别出的文字行是竖着的，服务应旋正坐标再取字段，不能把销售方当购买方。
+func TestServiceHandlesSidewaysPhoto(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "sideways.png")
+	file, err := os.Create(path)
+	if err != nil {
+		t.Fatalf("创建测试图片失败: %v", err)
+	}
+	if err := png.Encode(file, image.NewRGBA(image.Rect(0, 0, 800, 1200))); err != nil {
+		t.Fatalf("编码测试图片失败: %v", err)
+	}
+	file.Close()
+
+	sideways := rotateLinesTest(fullInvoiceLines(), 1200, 800, false)
+	engine := &stubEngine{lines: sideways}
+	service := NewService(engine, nil)
+	t.Cleanup(service.Close)
+
+	result := waitJob(t, service, submit(t, service, path))
+	if result.Status != StatusDone {
+		t.Fatalf("侧拍照片应识别成功: %+v", result)
+	}
+	if result.Fields.BuyerName != "深圳市甲有限公司" || result.Fields.BuyerTaxNo != "91440300MA5TEST001" {
+		t.Fatalf("侧拍照片应取到购买方而不是销售方: %+v", result.Fields)
+	}
+	if result.Sources.BuyerName != SourceOCR {
+		t.Fatalf("购买方抬头来源应为 OCR: %+v", result.Sources)
 	}
 }

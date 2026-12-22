@@ -142,7 +142,7 @@ func (s *Service) setStatus(id string, status string) {
 
 func (s *Service) process(task jobTask) JobResult {
 	result := JobResult{ID: task.id, Status: StatusFailed, Warnings: []string{}}
-	width := imageWidth(task.path)
+	width, height := imageSize(task.path)
 
 	qr, hasQR := DecodeQR(task.path)
 	ctx, cancel := context.WithTimeout(s.ctx, ocrJobTimeout)
@@ -151,7 +151,7 @@ func (s *Service) process(task jobTask) JobResult {
 
 	var ocrFields Fields
 	if ocrErr == nil {
-		ocrFields = ExtractFields(lines, width)
+		ocrFields = ExtractFieldsAuto(lines, width, height)
 	}
 
 	merged, sources, warnings := Merge(qr, hasQR, ocrFields)
@@ -180,15 +180,15 @@ func (s *Service) process(task jobTask) JobResult {
 	return result
 }
 
-func imageWidth(path string) int {
+func imageSize(path string) (int, int) {
 	file, err := os.Open(path)
 	if err != nil {
-		return 0
+		return 0, 0
 	}
 	defer file.Close()
 	config, _, err := image.DecodeConfig(file)
 	if err != nil {
-		return 0
+		return 0, 0
 	}
-	return config.Width
+	return config.Width, config.Height
 }

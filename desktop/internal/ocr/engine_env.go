@@ -32,8 +32,12 @@ func (m *MissingEngine) Close() error { return nil }
 // sidecarCandidates 是安装包里可能放置旁路程序的相对路径。
 // RapidOCR-json 体积小、运行快，排前面；PaddleOCR-json 兼容同一套 stdin/stdout JSON。
 var sidecarCandidates = []string{
+	// 官方 v0.2.0 包里的可执行文件叫 RapidOCR-json.exe（连字符），早期版本是下划线
+	filepath.Join("ocr", "RapidOCR-json", "RapidOCR-json.exe"),
 	filepath.Join("ocr", "RapidOCR-json", "RapidOCR_json.exe"),
+	filepath.Join("ocr", "RapidOCR-json.exe"),
 	filepath.Join("ocr", "RapidOCR_json.exe"),
+	filepath.Join("ocr", "rapidocr-json", "RapidOCR-json.exe"),
 	filepath.Join("ocr", "rapidocr-json", "RapidOCR_json.exe"),
 	filepath.Join("ocr", "PaddleOCR-json", "PaddleOCR_json.exe"),
 	filepath.Join("ocr", "PaddleOCR_json.exe"),
