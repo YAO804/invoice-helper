@@ -131,21 +131,21 @@ func sortLines(lines []Line) []Line {
 }
 
 // buyerRegion 圈出购买方信息所在的文字行。
-// 没有「购买方」锚点时按左半版面兜底（发票购买方都在左侧）。
+// 发票版式：购买方信息在左栏，销售方信息在右栏。
+// 竖排的「购买方信息/销售方信息」标签经常被 OCR 认残（如「天方信」「售方款」），
+// 此时不能拿标签当锚点，退回按版面中线分左右；过滤用文字框中心而不是左边缘，
+// 否则右栏较长的名称偶发越过中线偏左时会混进购买方。
 func buyerRegion(lines []Line, imageWidth int) []Line {
 	buyerAnchor, hasBuyer := findAnchor(lines, "购买方")
 	sellerAnchor, hasSeller := findAnchor(lines, "销售方")
 
-	xLimit := 0.0
+	split := 0.0
 	if imageWidth > 0 {
-		xLimit = float64(imageWidth) * 0.58
+		split = float64(imageWidth) * 0.5
 	}
-	if hasSeller && sellerAnchor.MinX > 0 && (xLimit == 0 || sellerAnchor.MinX < xLimit) {
-		if hasBuyer && sellerAnchor.MinX <= buyerAnchor.MinX {
-			// 坐标异常时不拿销售方限制购买方
-		} else {
-			xLimit = sellerAnchor.MinX
-		}
+	if hasSeller && sellerAnchor.MinX > 0 && (!hasBuyer || sellerAnchor.MinX > buyerAnchor.MinX) {
+		// 销售方标签贴在右栏左侧，比版面中线更精确
+		split = sellerAnchor.MinX
 	}
 
 	minY := 0.0
@@ -160,7 +160,7 @@ func buyerRegion(lines []Line, imageWidth int) []Line {
 		if hasBuyer && line.MinY < minY {
 			continue
 		}
-		if xLimit > 0 && line.MinX >= xLimit {
+		if split > 0 && (line.MinX+line.MaxX)/2 >= split {
 			continue
 		}
 		out = append(out, line)
@@ -188,15 +188,30 @@ func isDetailLine(text string) bool {
 
 func extractName(lines []Line) string {
 	for _, line := range lines {
-		if !strings.Contains(line.Text, "名称") {
+		if !containsAny(line.Text, nameLabels) && !nameLabelPrefix.MatchString(line.Text) {
 			continue
 		}
 		raw := valueAfterLabels(line.Text, nameLabels)
+		if raw == "" {
+			raw = valueAfterColon(line.Text)
+		}
 		if raw == "" {
 			raw = neighborText(lines, line)
 		}
 		if name := cleanName(raw); name != "" {
 			return name
+		}
+	}
+	return ""
+}
+
+// nameLabelPrefix 兜住「名称」被 OCR 认残的情况（真实照片出现过「名券：」）。
+var nameLabelPrefix = regexp.MustCompile(`^\s*名\S{0,2}\s*[:：]`)
+
+func valueAfterColon(text string) string {
+	for _, sep := range []string{"：", ":"} {
+		if idx := strings.Index(text, sep); idx >= 0 {
+			return strings.TrimSpace(text[idx+len(sep):])
 		}
 	}
 	return ""
@@ -396,6 +411,18 @@ func extractIssueDate(lines []Line) string {
 			return value
 		}
 		if value := parseDateText(line.Text); value != "" {
+			return value
+		}
+	}
+	// OCR 偶尔把「开票日期」认残（如「开禁日期」）：标签只剩「日期」时按合法日期兜底
+	for _, line := range lines {
+		if !strings.Contains(line.Text, "日期") {
+			continue
+		}
+		if value := parseDateText(line.Text); value != "" {
+			return value
+		}
+		if value := parseDateText(neighborText(lines, line)); value != "" {
 			return value
 		}
 	}
