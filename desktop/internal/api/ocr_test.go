@@ -135,6 +135,33 @@ func TestOCRUploadAndJobsFlow(t *testing.T) {
 	}
 }
 
+func TestOCRDuplicatePhotoDoesNotLogAnotherEvent(t *testing.T) {
+	handler, _ := buildHandlerWithOCR(t, t.TempDir(), &stubOCREngine{lines: invoiceLinesForAPI()})
+
+	first := uploadOCR(t, handler, "first.jpg", "same-photo-bytes")
+	if first.Code != http.StatusAccepted {
+		t.Fatalf("首次拍照上传应返回 202，实际 %d", first.Code)
+	}
+	firstResp := ocrUploadResponse{}
+	decodeJSON(t, first, &firstResp)
+
+	again := uploadOCR(t, handler, "again.jpg", "same-photo-bytes")
+	if again.Code != http.StatusAccepted {
+		t.Fatalf("重复照片仍应接受并建任务: %d", again.Code)
+	}
+	againResp := ocrUploadResponse{}
+	decodeJSON(t, again, &againResp)
+	if !againResp.Duplicate || againResp.JobID == "" {
+		t.Fatalf("重传应标重复且照常建任务: %+v", againResp)
+	}
+
+	pollOCRJob(t, handler, firstResp.JobID)
+	pollOCRJob(t, handler, againResp.JobID)
+	if count := uploadEventCount(t, handler); count != 1 {
+		t.Fatalf("重试识别重传同一张照片不应再记事件，实际 %d 条", count)
+	}
+}
+
 func TestOCRUploadMissingFileReturns400(t *testing.T) {
 	handler, _ := buildHandlerWithOCR(t, t.TempDir(), &stubOCREngine{})
 	var buf bytes.Buffer

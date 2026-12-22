@@ -31,7 +31,10 @@ func (d *deps) uploadFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	_ = d.registry.MarkUpload(deviceID, record.Name, record.Size)
+	// 同一文件重传（如小程序重试识别）会按内容判重、不新增文件，也不该再记一条「收到文件」事件
+	if !record.Duplicate {
+		_ = d.registry.MarkUpload(deviceID, record.Name, record.Size)
+	}
 
 	status := http.StatusCreated
 	if record.Duplicate {

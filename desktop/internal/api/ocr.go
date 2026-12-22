@@ -37,7 +37,10 @@ func (d *deps) uploadOCRPhoto(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "保存失败: "+err.Error())
 		return
 	}
-	_ = d.registry.MarkUpload(r.FormValue("device_id"), record.Name, record.Size)
+	// 重试识别会重传同一张照片：文件已存在（duplicate）时只建新任务，不再记一次「收到文件」
+	if !record.Duplicate {
+		_ = d.registry.MarkUpload(r.FormValue("device_id"), record.Name, record.Size)
+	}
 
 	jobID, err := d.ocr.Submit(d.store.IncomingRecordPath(record))
 	if err != nil {

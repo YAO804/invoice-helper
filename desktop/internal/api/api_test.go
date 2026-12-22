@@ -167,6 +167,48 @@ func TestUploadAndList(t *testing.T) {
 	}
 }
 
+// uploadEventCount 数「最近事件」里类型为 upload 的条数。
+func uploadEventCount(t *testing.T, handler http.Handler) int {
+	t.Helper()
+	rec := request(t, handler, http.MethodGet, "/api/status", nil, "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("状态接口错误: %d, body=%s", rec.Code, rec.Body.String())
+	}
+	var status statusResponse
+	decodeJSON(t, rec, &status)
+	count := 0
+	for _, event := range status.Events {
+		if event.Kind == "upload" {
+			count++
+		}
+	}
+	return count
+}
+
+func TestDuplicateUploadDoesNotLogAnotherEvent(t *testing.T) {
+	handler, _ := newTestHandler(t)
+
+	body, contentType := uploadBody(t, "first.jpg", "same-photo-bytes")
+	rec := request(t, handler, http.MethodPost, "/api/files/upload", body, contentType)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("首次上传状态码错误: %d", rec.Code)
+	}
+
+	body, contentType = uploadBody(t, "again.jpg", "same-photo-bytes")
+	rec = request(t, handler, http.MethodPost, "/api/files/upload", body, contentType)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("重复上传应返回 200，实际 %d", rec.Code)
+	}
+	var record files.Record
+	decodeJSON(t, rec, &record)
+	if !record.Duplicate {
+		t.Fatalf("相同内容应标 duplicate: %+v", record)
+	}
+	if count := uploadEventCount(t, handler); count != 1 {
+		t.Fatalf("重复上传不应再记「收到文件」事件，实际 %d 条", count)
+	}
+}
+
 func TestDownloadOutgoing(t *testing.T) {
 	handler, store := newTestHandler(t)
 	path := filepath.Join(store.OutgoingDir(), "hello.txt")
